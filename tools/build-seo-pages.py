@@ -64,7 +64,7 @@ def page(slug,title,desc,h1,sub,body,schema):
     <p class="sub">{sub}</p>
 {body}
 </div></main>
-<footer><div class="wrap"><span>&copy; <span id="yr"></span> PRJ Logistics Ltd. Same-day courier, UK.</span><span><a href="index.html">Home</a> &middot; <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; <a href="courier-for-business.html">For business</a> &middot; <a href="track.html">Track delivery</a> &middot; <a href="faq.html">FAQ</a> &middot; <a href="deliveries.html">Completed deliveries</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy policy</a></span></div></footer>
+<footer><div class="wrap"><span>&copy; <span id="yr"></span> PRJ Logistics Ltd. Same-day courier, UK.</span><span><a href="index.html">Home</a> &middot; <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; <a href="courier-for-business.html">For business</a> &middot; <a href="courier-for-builders-merchants.html">Trade deliveries</a> &middot; <a href="courier-for-film-tv-production.html">Film &amp; TV</a> &middot; <a href="track.html">Track delivery</a> &middot; <a href="faq.html">FAQ</a> &middot; <a href="deliveries.html">Completed deliveries</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy policy</a></span></div></footer>
 <script>document.getElementById('yr').textContent=new Date().getFullYear()</script>
 </body>
 </html>
@@ -197,9 +197,10 @@ biz_body=f'''
       <li><b>Printers and sign makers:</b> finished jobs to customers and events, on deadline.</li>
       <li><b>Furniture makers, joiners and kitchen fitters:</b> finished pieces and materials, handled with care.</li>
       <li><b>Garages and motor factors:</b> urgent parts between branches, suppliers and workshops.</li>
-      <li><b>Builders' merchants and trade suppliers:</b> trade stock and materials to site or to a customer.</li>
+      <li><b>Builders' merchants and trade suppliers:</b> trade stock and materials to site or to a customer. <a href="courier-for-builders-merchants.html">Trade deliveries</a>.</li>
       <li><b>Manufacturers and workshops:</b> components, samples and equipment between sites.</li>
       <li><b>Shops and online sellers:</b> same-day orders and stock transfers.</li>
+      <li><b>Film and TV productions:</b> props, kit and materials between studios, workshops and hire companies. <a href="courier-for-film-tv-production.html">Film and TV runs</a>.</li>
     </ul>
 
     <h2>Urgent jobs and regular runs</h2>
@@ -234,3 +235,107 @@ page('courier-for-business.html','Business courier in Reading and Wokingham | PR
      'Same-day and regular van deliveries for businesses in Reading and Wokingham. Agreed rates, invoice terms, no VAT added and photo proof of delivery.',
      'Business courier in Reading and Wokingham','Urgent and regular van deliveries for local businesses, with agreed rates, invoices and proof of delivery for every job.',
      biz_body,service('Business courier in Reading and Wokingham',['Reading','Wokingham','Bracknell','Newbury','Maidenhead','Ascot'],'Same-day and regular van deliveries for businesses, with agreed rates, invoice terms, no VAT added and photo proof of delivery.'))
+
+# ---------------- Trade: builders' merchants ----------------
+trade_body=f"""
+    <p>When a job on site stops because something is missing, every hour costs the builder money, and the customer remembers who got it there. PRJ Logistics is a local same-day van courier based in Reading. We collect from your branch or yard and drive the order straight to site or to your customer, usually the same day.</p>
+    <p>For merchants and wholesalers that means a delivery option you can offer without running another van of your own: you take the order, we deliver it, and you get photo proof that it arrived.</p>
+{cta('Need an order on site today?','Tell us the branch, the site address and what is going. We reply with a clear price.')}
+    <h2>Who we deliver for</h2>
+    <ul>
+      <li><b>Builders' merchants</b>: bagged materials, fixings, tools and part loads to site.</li>
+      <li><b>Plumbing and heating wholesalers</b>: boilers, cylinders, radiators and fittings for an install that cannot wait.</li>
+      <li><b>Electrical wholesalers</b>: cable, consumer units, lighting and components.</li>
+      <li><b>Timber, tile, kitchen and bathroom suppliers</b>: finished goods to homes and fitters.</li>
+      <li><b>Tool and plant hire</b>: equipment out to site and back.</li>
+    </ul>
+
+    <h2>How it works for your branch</h2>
+    <ol>
+      <li><b>You call or message</b> with the collection branch, the site address, a site contact and roughly what is going (pallets, weight, longest item).</li>
+      <li><b>We give you a price before we go.</b> For regular work we agree rates in advance, so your counter staff can quote the customer straight away.</li>
+      <li><b>We collect and drive straight to site.</b> One van, one load, no depot and no transfers.</li>
+      <li><b>Photo proof on site.</b> We photograph the delivery and record who took it, so there is no argument later about what arrived and when. You can follow each job on our <a href="track.html">tracking page</a>.</li>
+    </ol>
+
+    <h2>What fits in our vans</h2>
+    <p>We run long wheelbase (LWB) and short wheelbase (SWB) vans, each taking up to approximately 1,100 kg: from a single urgent box of fittings to several pallets. Two things to know before you book:</p>
+    <ul>
+      <li><b>No tail lift.</b> Pallets need a forklift, or enough people to unload by hand, at both the branch and the site.</li>
+      <li><b>Long items</b> such as pipe, cable drums or timber: tell us the longest length and we will check it fits before we accept the job.</li>
+    </ul>
+
+    <h2>Why merchants use a local courier</h2>
+    <ul>
+      <li><b>Same-day, not next-day.</b> Collections Monday to Friday, 08:00 to 18:00. After 4pm we can often still collect, though same-day delivery is not guaranteed for late bookings.</li>
+      <li><b>Pay by invoice.</b> After a short conversation we agree invoice terms, with payment within 7 days.</li>
+      <li><b>No VAT added</b> to the price you agree.</li>
+      <li><b>Insured</b> with goods in transit and public liability cover. <a href="insurance.html">Insurance details</a>.</li>
+      <li><b>One number</b> for every delivery, answered by the people who run the vans.</li>
+    </ul>
+    <p>We collect around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot, and deliver up to 200 miles from Reading.</p>
+
+    <h2>Questions from merchants</h2>
+    <h3>Can the driver call the site before arriving?</h3>
+    <p>Yes. Give us the site contact's number and the driver will call ahead, so someone is ready to unload.</p>
+    <h3>What if nobody is on site?</h3>
+    <p>We call you and the site contact straight away and agree what to do. Waiting time and failed delivery charges are listed in our <a href="terms.html">terms</a>, so there are no surprises.</p>
+    <h3>Can we book several drops on one run?</h3>
+    <p>Yes. Extra stops are priced into the quote before we go.</p>
+{cta('Add same-day delivery to your counter','Call, WhatsApp or ask for a price for your next order.')}
+    <div class="more">More: <a href="courier-for-business.html">Courier for business</a> &middot; <a href="faq.html">FAQs</a> &middot; <a href="deliveries.html">Recent deliveries</a> &middot; <a href="terms.html">Terms</a></div>
+"""
+page('courier-for-builders-merchants.html',"Same-day courier for builders' merchants | PRJ Logistics",
+     "Same-day van delivery from builders' merchants and trade wholesalers to site around Reading and Wokingham. Photo proof, invoice terms, no VAT added.",
+     "Same-day courier for builders' merchants","Trade orders from your branch to site or to your customer the same day, with photo proof of delivery.",
+     trade_body,service("Same-day trade delivery for builders' merchants",['Reading','Wokingham','Bracknell','Newbury','Maidenhead','Ascot'],"Same-day van delivery for builders' merchants, plumbing, electrical and timber suppliers, from branch to site, with photo proof of delivery and invoice terms."))
+
+# ---------------- Film and TV ----------------
+film_body=f"""
+    <p>Productions run on tight schedules, and a missing prop, costume rail or piece of kit can hold up a whole unit. PRJ Logistics is a same-day van courier based in Reading, a short drive from the studios around the Thames Valley and west London. We pick up from hire houses, workshops, prop stores and suppliers and drive the load straight to set, stage or unit base.</p>
+    <p>You get a clear price before we go, one van for your load, and a photo when it arrives, so the production office knows it is there without chasing.</p>
+{cta('Need something on set today?','Tell us the pick-up, the studio or location and what is going. We reply with a clear price.')}
+    <h2>What we move for productions</h2>
+    <ul>
+      <li><b>Props and set dressing</b> from prop hire, makers and buyers.</li>
+      <li><b>Costume</b> on rails or in boxes, between suppliers, workrooms and set.</li>
+      <li><b>Kit and equipment</b> from hire companies, including returns at wrap.</li>
+      <li><b>Construction materials</b> for the art department, from merchants and timber yards.</li>
+      <li><b>Office and unit supplies</b> when something is needed today, not tomorrow.</li>
+    </ul>
+
+    <h2>Studios and locations we cover</h2>
+    <p>We collect around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot, which puts studios in Shinfield, Bray and the wider Thames Valley close to home. We deliver anywhere up to 200 miles from Reading, including London, so a pick-up here can go straight to a studio or location further away.</p>
+
+    <h2>How booking works</h2>
+    <ol>
+      <li><b>Call or message the details:</b> pick-up, drop-off (stage, gate or unit base), contact on the day, and what is going, with rough sizes and weight.</li>
+      <li><b>We confirm a price before we go.</b> For a production with regular runs we can agree rates for the whole shoot.</li>
+      <li><b>We collect and drive straight there.</b> One van, one load, no depot.</li>
+      <li><b>Photo on delivery.</b> We photograph the drop and record who took it, and you can follow each job on our <a href="track.html">tracking page</a>.</li>
+    </ol>
+    <p>Our normal collection hours are Monday to Friday, 08:00 to 18:00. Need an early start, an evening or a weekend run? Ask us: we will tell you straight away whether we can do it.</p>
+
+    <h2>Our vans</h2>
+    <p>Long wheelbase (LWB) and short wheelbase (SWB) vans, each taking up to approximately 1,100 kg. The LWB suits bulky props, flats and rails; the SWB is quick for urgent smaller runs. There is no tail lift, so heavy items need a forklift or enough hands at both ends. Tell us the biggest item and we will match the van.</p>
+
+    <h2>Why productions use PRJ</h2>
+    <ul>
+      <li><b>Price confirmed before we go</b>, with no VAT added.</li>
+      <li><b>Pay by invoice</b>: after a short conversation we agree invoice terms, with payment within 7 days.</li>
+      <li><b>Insured</b> with goods in transit and public liability cover. <a href="insurance.html">Insurance details</a>.</li>
+      <li><b>Direct line to the directors</b> who run the vans, not a call centre.</li>
+    </ul>
+
+    <h2>Questions from production offices</h2>
+    <h3>Can you deliver to a studio gate with security?</h3>
+    <p>Yes. Send us the gate details, the name to give security and the contact on the day, and the driver will follow the studio's arrival process.</p>
+    <h3>Can you collect returns at wrap?</h3>
+    <p>Yes. We can collect from set or unit base and return hired items to the supplier, with a photo of each drop as proof of return.</p>
+{cta('Book a run for your production','Call, WhatsApp or ask for a price.')}
+    <div class="more">More: <a href="courier-for-business.html">Courier for business</a> &middot; <a href="faq.html">FAQs</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a></div>
+"""
+page('courier-for-film-tv-production.html','Courier for film and TV productions | PRJ Logistics',
+     'Same-day van runs for film and TV productions around Reading and the Thames Valley: props, costume and kit to set. Photo proof, invoice terms.',
+     'Courier for film and TV productions','Same-day runs for props, costume and kit, from suppliers and workshops straight to set.',
+     film_body,service('Courier for film and TV productions',['Reading','Wokingham','Shinfield','Bray','Maidenhead','London'],'Same-day van courier for film and TV productions: props, costume, kit and materials from suppliers to studios and locations, with photo proof of delivery.'))
