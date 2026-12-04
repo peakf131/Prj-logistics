@@ -1432,8 +1432,8 @@ async function bkAddFiles(id,files){const list=[...files].filter(f=>/^image\//.t
   bkOpen=id;renderBroker()}
 document.addEventListener('paste',e=>{if(tab!=='__gmt'||!bkOpen)return;const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(!fs.length)return;e.preventDefault();bkAddFiles(bkOpen,fs)});
 const BK_VAT={flat:'Patryk: flat rate scheme (+20% VAT)',standard:'Standard VAT (+20%, VAT on costs reclaimed)',none:'PRJ: no VAT (not VAT registered)'};
-function bkCalc(p,c,vat,cv,fr,bill){const r2=n=>Math.round(n*100)/100;
-  if(bill==='gmt'){const pv=r2(p*.2),inv=r2(p-c),iv=vat==='none'?0:r2(inv*.2),h=vat==='standard'?iv:vat==='flat'?r2((inv+iv)*fr/100):0;return{pv,pg:r2(p+pv),cvv:0,cg:c,inv,iv,ig:r2(inv+iv),h,comm:vat==='flat'?r2(inv+iv-h):inv}}
+function bkCalc(p,c,vat,cv,fr,bill,sh){const r2=n=>Math.round(n*100)/100;
+  if(bill==='gmt'){const pv=r2(p*.2),left=r2(p-c),gmtHalf=r2(left*(100-sh)/100),inv=r2(left*sh/100),iv=vat==='none'?0:r2(inv*.2),h=vat==='standard'?iv:vat==='flat'?r2((inv+iv)*fr/100):0;return{pv,pg:r2(p+pv),cvv:0,cg:c,left,gmtHalf,inv,iv,ig:r2(inv+iv),h,comm:vat==='flat'?r2(inv+iv-h):inv}}
   const pv=vat==='none'?0:r2(p*.2),cvv=cv?r2(c*.2):0,pg=r2(p+pv),cg=r2(c+cvv),h=vat==='standard'?r2(pv-cvv):vat==='flat'?r2(pg*fr/100):0;
   return{pv,cvv,pg,cg,h,comm:vat==='standard'?r2(p-c):vat==='flat'?r2(pg-h-cg):r2(p-cg)}}
 function bkGmtText(x){return 'Collection: '+x.from+'\nDelivery: '+x.to+'\nDate: '+diaDayLabel(x.date)+(x.custRef?'\nCustomer ref: '+x.custRef:'')+(x.notes?'\nNotes: '+x.notes:'')}
@@ -1481,21 +1481,24 @@ function bkForm(ed){
   const iF=inp(ed&&ed.from,'collection address / postcode',200);fld('From',iF,true);
   const iT=inp(ed&&ed.to,'delivery address / postcode',200);fld('To',iT,true);
   let lv={};try{lv=JSON.parse(localStorage.getItem('prj_bk_vat')||'{}')}catch(e){}
-  const iB=el('select');iB.appendChild(new Option('GMT invoices the customer, we invoice GMT the difference','gmt'));iB.appendChild(new Option('We invoice the customer, GMT invoices us','us'));iB.value=ed?ed.billing:(lv.bill||'gmt');fld('Who invoices the customer',iB,true);
+  const iB=el('select');iB.appendChild(new Option('GMT invoices the customer, we invoice GMT our share','gmt'));iB.appendChild(new Option('We invoice the customer, GMT invoices us','us'));iB.value=ed?ed.billing:(lv.bill||'gmt');fld('Who invoices the customer',iB,true);
+  const iSh=inp(ed&&ed.billing==='gmt'?String(ed.share):(lv.share||'50'),'50');iSh.inputMode='decimal';
   const iPr=inp(ed?String(ed.price||''):'','e.g. 90');iPr.inputMode='decimal';fld('Customer pays £ (without VAT)',iPr);
-  const iCo=inp(ed?String(ed.cost||''):(lv.cost||'56'),'e.g. 56');iCo.inputMode='decimal';fld('GMT cost £ (without VAT)',iCo);
+  const iCo=inp(ed?String(ed.cost||''):(lv.cost||'56'),'e.g. 56');iCo.inputMode='decimal';const coL=fld('GMT cost £ (without VAT)',iCo).previousSibling;const shW=fld('Our share of what is left %',iSh).parentNode;
   const iG=inp(ed&&ed.partnerRef,'GMT job no. (optional)',60);fld('GMT ref',iG);
   const iV=el('select');Object.entries(BK_VAT).forEach(([k,l])=>iV.appendChild(new Option(l,k)));iV.value=ed?ed.vat:(lv.vat||'flat');const vL=fld('VAT',iV,true).previousSibling;
   const iFr=inp(ed&&ed.flatRate?String(ed.flatRate):(lv.fr||''),'your flat rate %, e.g. 16.5');iFr.inputMode='decimal';const frW=el('div');frW.appendChild(el('label','','Flat rate %'));frW.appendChild(iFr);g.appendChild(frW);
   const gl=el('label');gl.style.cssText='display:flex;gap:8px;align-items:center;align-self:end;padding:10px 0;text-transform:none;letter-spacing:normal;font-size:1rem;color:inherit;font-weight:600;cursor:pointer';
   const iGv=el('input');iGv.type='checkbox';iGv.style.cssText='width:20px;height:20px;margin:0';iGv.checked=ed?ed.costVatOn:true;gl.append(iGv,'GMT adds 20% VAT');g.appendChild(gl);
   const cm=el('div');cm.style.cssText='grid-column:1/-1;padding:10px 12px;border-radius:12px;background:rgba(119,183,43,.10);line-height:1.6';g.appendChild(cm);
-  const upd=()=>{const p=parseFloat(iPr.value.replace(/[^\d.]/g,''))||0,c=parseFloat(iCo.value.replace(/[^\d.]/g,''))||0,fr=parseFloat(iFr.value.replace(/[^\d.]/g,''))||0,v=iV.value,bill=iB.value,k=bkCalc(p,c,v,iGv.checked,fr,bill);
+  const upd=()=>{const p=parseFloat(iPr.value.replace(/[^\d.]/g,''))||0,c=parseFloat(iCo.value.replace(/[^\d.]/g,''))||0,fr=parseFloat(iFr.value.replace(/[^\d.]/g,''))||0,v=iV.value,bill=iB.value,sh=parseFloat(iSh.value.replace(/[^\d.]/g,''))||0,k=bkCalc(p,c,v,iGv.checked,fr,bill,sh);
+    shW.style.display=bill==='gmt'?'':'none';coL.textContent=bill==='gmt'?'Driver from CX £ (without VAT)':'GMT cost £ (without VAT)';
     frW.style.display=v==='flat'?'':'none';gl.style.display=bill==='gmt'?'none':'';vL.textContent=bill==='gmt'?'VAT on our invoice to GMT':'VAT';cm.textContent='';
     const ln=t=>{cm.appendChild(el('div','',t))};
     if(bill==='gmt'){
       ln('GMT invoices the customer: '+gbp(p)+' + VAT '+gbp(k.pv)+' = '+gbp(k.pg));
-      ln('GMT keeps: '+gbp(c));
+      ln('CX driver (GMT pays him): '+gbp(c));
+      ln('Left to split: '+gbp(k.left)+' → GMT '+gbp(k.gmtHalf)+' · us '+gbp(k.inv)+' ('+sh+'%)');
       ln('We invoice GMT: '+gbp(k.inv)+(k.iv?' + VAT '+gbp(k.iv)+' = '+gbp(k.ig):' (no VAT)'));
       if(v==='flat')ln('VAT to HMRC: '+(fr?fr+'% of '+gbp(k.ig)+' = '+gbp(k.h):'write your flat rate %'));
       if(v==='standard')ln('VAT to HMRC: '+gbp(k.h));
@@ -1505,12 +1508,12 @@ function bkForm(ed){
     if(v==='flat')ln('VAT to HMRC: '+(fr?fr+'% of '+gbp(k.pg)+' = '+gbp(k.h):'write your flat rate %')+(k.cvv?' · GMT VAT is not reclaimed':''));
     if(v==='standard')ln('VAT to HMRC: '+gbp(k.pv)+' − '+gbp(k.cvv)+' reclaimed = '+gbp(k.h));
     const b=el('b','','Our commission: '+gbp(k.comm)+(k.pg>0?' ('+Math.round(k.comm/k.pg*100)+'% of what the customer pays)':''));b.style.color=k.comm<0?'#B42318':'#2F6B0F';cm.appendChild(b)};
-  [iPr,iCo,iFr].forEach(i=>i.oninput=upd);iV.onchange=upd;iB.onchange=upd;iGv.onchange=upd;upd();
+  [iPr,iCo,iFr,iSh].forEach(i=>i.oninput=upd);iV.onchange=upd;iB.onchange=upd;iGv.onchange=upd;upd();
   const SRC={GMT:'GMT jobs',Client:'regular client',Company:'saved company',Booking:'earlier bookings'};
   const showInfo=k=>{kInfo.textContent=k?'✓ Already in the system ('+k.src.map(x=>SRC[x]||x).join(', ')+')'+(k.jobs?' · '+k.jobs+' job'+(k.jobs>1?'s':'')+' before':'')+(k.last&&k.last.price?' · last GMT job '+gbp(k.last.price)+' / GMT '+gbp(k.last.cost):''):''};
   const findK=()=>{const e=iE.value.trim().toLowerCase(),c=iC.value.trim().toLowerCase();return bkKnown.find(k=>e&&k.email===e)||bkKnown.find(k=>c&&k.company.toLowerCase()===c)||null};
   const pick=k=>{iC.value=k.company||iC.value;if(k.email)iE.value=k.email;if(k.phone&&!iP.value)iP.value=k.phone;if(k.from&&!iF.value)iF.value=k.from;
-    if(k.last&&!ed){iV.value=k.last.vat||iV.value;if(k.last.billing)iB.value=k.last.billing;if(k.last.cost)iCo.value=k.last.cost;iGv.checked=!!k.last.costVatOn;if(k.last.flatRate)iFr.value=k.last.flatRate;upd()}
+    if(k.last&&!ed){iV.value=k.last.vat||iV.value;if(k.last.billing)iB.value=k.last.billing;if(k.last.billing==='gmt'&&k.last.share)iSh.value=k.last.share;if(k.last.cost)iCo.value=k.last.cost;iGv.checked=!!k.last.costVatOn;if(k.last.flatRate)iFr.value=k.last.flatRate;upd()}
     sug.style.display='none';showInfo(k);(iF.value?iT:iF).focus()};
   const list=()=>{const q=iC.value.trim().toLowerCase();sug.textContent='';
     if(q.length<2){sug.style.display='none';return}
@@ -1529,8 +1532,8 @@ function bkForm(ed){
   const er=el('div','err');box.appendChild(er);
   const ac=el('div','acts');const sv=el('button','btn g',ed?'Save changes':'Add job');const cn=el('button','btn o','Cancel');cn.onclick=()=>{bkEdit=null;renderBroker()};ac.append(sv,cn);box.appendChild(ac);
   sv.onclick=async()=>{er.textContent='';sv.disabled=true;
-    try{const d=await api({action:'admin_broker_save',item:{id:ed?ed.id:'',date:iD.value,status:iS.value,customer:iC.value.trim(),email:iE.value.trim(),phone:iP.value.trim(),custRef:iR.value.trim(),from:iF.value.trim(),to:iT.value.trim(),price:iPr.value.trim(),cost:iCo.value.trim(),partnerRef:iG.value.trim(),notes:iN.value.trim(),partner:'GMT',vat:iV.value,costVatOn:iGv.checked,flatRate:iFr.value.trim(),billing:iB.value}});
-      try{localStorage.setItem('prj_bk_vat',JSON.stringify({vat:iV.value,fr:iFr.value.trim()||lv.fr||'',bill:iB.value,cost:iCo.value.trim()||lv.cost||''}))}catch(e){}
+    try{const d=await api({action:'admin_broker_save',item:{id:ed?ed.id:'',date:iD.value,status:iS.value,customer:iC.value.trim(),email:iE.value.trim(),phone:iP.value.trim(),custRef:iR.value.trim(),from:iF.value.trim(),to:iT.value.trim(),price:iPr.value.trim(),cost:iCo.value.trim(),partnerRef:iG.value.trim(),notes:iN.value.trim(),partner:'GMT',vat:iV.value,costVatOn:iGv.checked,flatRate:iFr.value.trim(),billing:iB.value,share:iSh.value.trim()}});
+      try{localStorage.setItem('prj_bk_vat',JSON.stringify({vat:iV.value,fr:iFr.value.trim()||lv.fr||'',bill:iB.value,cost:iCo.value.trim()||lv.cost||'',share:iSh.value.trim()||lv.share||''}))}catch(e){}
       if(!d.ok){er.textContent=/unknown action/i.test(d.message||'')?'Not saved: the server is not updated yet. Deploy the new cloudflare-worker.js in Cloudflare.':(d.message||'Not saved');sv.disabled=false;return}
       if(ed)bkItems=bkItems.map(x=>x.id===ed.id?d.item:x);else bkItems.unshift(d.item);
       bkEdit=null;bkMonth=d.item.date.slice(0,7);toast((ed?'Saved: ':'Added: ')+d.item.customer+' · commission '+gbp(d.item.commission));renderBroker()}catch(e){er.textContent='Could not connect.';sv.disabled=false}};
@@ -1542,7 +1545,7 @@ function bkCard(x){
   t.appendChild(el('b','',x.customer+(x.custRef?' · ref '+x.custRef:'')));
   t.appendChild(el('div','',x.from+'  →  '+x.to));
   t.appendChild(el('div','sub',diaDayLabel(x.date)+(x.partnerRef?' · GMT '+x.partnerRef:'')+(x.email?' · '+x.email:' · no email')+(x.phone?' · '+x.phone:'')));
-  const money=x.billing==='gmt'?el('div','sub','GMT bills the customer '+gbp(x.priceGross)+' · we invoice GMT '+gbp(x.invoiceGmtGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = '):el('div','sub','Customer '+gbp(x.priceGross)+(x.priceVat?' (incl. VAT '+gbp(x.priceVat)+')':' (no VAT)')+' − GMT '+gbp(x.costGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = ');const mb=el('b','',gbp(x.commission));mb.style.color=x.commission<0?'#B42318':'#2F6B0F';money.appendChild(mb);t.appendChild(money);
+  const money=x.billing==='gmt'?el('div','sub','Customer '+gbp(x.price)+' − CX driver '+gbp(x.cost)+' = '+gbp(x.price-x.cost)+', our '+x.share+'% · we invoice GMT '+gbp(x.invoiceGmtGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = '):el('div','sub','Customer '+gbp(x.priceGross)+(x.priceVat?' (incl. VAT '+gbp(x.priceVat)+')':' (no VAT)')+' − GMT '+gbp(x.costGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = ');const mb=el('b','',gbp(x.commission));mb.style.color=x.commission<0?'#B42318':'#2F6B0F';money.appendChild(mb);t.appendChild(money);
   if(x.notes){const n=el('div','sub',x.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
   if(x.sentAt){const s=el('div','sub','📧 Photo emailed '+fmt(x.sentAt));s.style.color='#2F6B0F';t.appendChild(s)}
   top.appendChild(t);
