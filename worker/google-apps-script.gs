@@ -478,7 +478,7 @@ function handleAdmin(d, out) {
 
     if (d.action === 'admin_quick_quote') return send(quickQuote(d, auth.name));
     if (d.action === 'admin_companies') return send({ ok: true, companies: allCompanies() });
-    if (d.action === 'admin_broker') return send({ ok: true, items: brokerList(), statuses: BROKER_STATUS });
+    if (d.action === 'admin_broker') { const items = brokerList(); return send({ ok: true, items: items, statuses: BROKER_STATUS, known: brokerKnown(items) }); }
     if (d.action === 'admin_spend') return send({ ok: true, items: spendList(), categories: SPEND_CATS, people: Object.keys(USERS).map(u => String(USERS[u].name)) });
     if (d.action === 'admin_diary') {
       const inv = dinvMap(), names = Object.keys(USERS).map(u => String(USERS[u].name)), iss = {};
@@ -3488,6 +3488,32 @@ function brokerRow(r) {
 function brokerList() {
   return brokerSheet().getDataRange().getValues().slice(1).filter(r => r[0]).map(brokerRow)
     .sort((a, b) => (b.date + b.addedAt).localeCompare(a.date + a.addedAt));
+}
+/* customers we already know (earlier GMT jobs, regular clients, saved companies, business bookings): the "GMT jobs" form suggests them */
+function brokerKnown(items) {
+  const by = {}, low = s => String(s || '').trim().toLowerCase();
+  const add = (o, src) => {
+    const email = low(o.email), comp = String(o.company || '').trim();
+    if (!email && !comp) return;
+    const k = email || 'c:' + low(comp);
+    const x = by[k] || (by[k] = { company: '', contact: '', email: email, phone: '', from: '', to: '', jobs: 0, src: [] });
+    ['company', 'contact', 'phone', 'from', 'to'].forEach(f => { if (!x[f] && o[f]) x[f] = String(o[f]).trim(); });
+    if (o.last && !x.last) x.last = o.last;
+    if (o.job) x.jobs++;
+    if (x.src.indexOf(src) < 0) x.src.push(src);
+  };
+  (items || []).forEach(j => add({ company: j.customer, email: j.email, phone: j.phone, from: j.from, to: j.to, job: 1,
+    last: { price: j.price, cost: j.cost, vat: j.vat, costVatOn: j.costVatOn, flatRate: j.flatRate, date: j.date } }, 'GMT'));
+  try { allClients().filter(c => !c.demo).forEach(c => add({ company: c.company || c.name, contact: c.name, email: c.email, phone: c.phone }, 'Client')); } catch (e) {}
+  try { allCompanies().forEach(c => add({ company: c.company, contact: c.name, email: c.email, from: c.from }, 'Company')); } catch (e) {}
+  try {
+    const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME);
+    if (sh) sh.getDataRange().getValues().slice(1).forEach(r => {
+      if (String(r[27] || '') !== 'Business' || !validEmail(String(r[4] || ''))) return;
+      add({ company: r[28] || r[11], contact: r[11], email: r[4], phone: r[12], from: r[8], to: r[9], job: 1 }, 'Booking');
+    });
+  } catch (e) {}
+  return Object.keys(by).map(k => by[k]).filter(x => x.company || x.email).slice(0, 2000);
 }
 function brokerFind(id) {
   const sh = brokerSheet(), rows = sh.getDataRange().getValues();
