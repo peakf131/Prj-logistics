@@ -1461,7 +1461,7 @@ function renderBroker(){
     const pr=el('div');pr.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';const pi=el('input');pi.type='text';pi.placeholder='new password for GMT (10+ characters)';pi.autocomplete='off';pi.style.cssText='flex:1 1 260px';
     const ps=el('button','btn g','Set password');ps.onclick=async()=>{const d=await api({action:'admin_partner_pw',password:pi.value});if(!d.ok){toast(d.message||'Not saved',true);return}bkPartnerOn=true;toast('GMT password saved. Give it to GMT by phone.');renderBroker()};
     pr.append(pi,ps);if(bkPartnerOn){const po=el('button','btn o','Turn off');po.onclick=async()=>{if(!confirm('Turn off the GMT portal? GMT will be logged out.'))return;const d=await api({action:'admin_partner_pw',off:true});if(d.ok){bkPartnerOn=false;toast('GMT portal turned off.');renderBroker()}};pr.appendChild(po)}
-    const lk=el('a','btn o','Open portal ↗');lk.href='clientportal.html';lk.target='_blank';lk.rel='noopener';lk.style.textDecoration='none';pr.appendChild(lk);pb.appendChild(pr);list.appendChild(pb)}
+    const lk=el('a','btn o','Open portal ↗');lk.href='clientportal.html?v='+Date.now();lk.target='_blank';lk.rel='noopener';lk.style.textDecoration='none';pr.appendChild(lk);pb.appendChild(pr);list.appendChild(pb)}
   if(bkEdit)list.appendChild(bkForm(bkEdit==='new'?null:bkItems.find(x=>x.id===bkEdit)));
   const sb=el('input');sb.type='search';sb.placeholder='Search customer, address, ref…';sb.value=bkQ;sb.style.marginBottom='10px';sb.oninput=()=>{bkQ=sb.value;const p=sb.selectionStart;renderBroker();const n=list.querySelector('input[type=search]');if(n){n.focus();n.setSelectionRange(p,p)}};list.appendChild(sb);
   const q=bkQ.trim().toLowerCase();

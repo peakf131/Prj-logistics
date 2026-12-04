@@ -6,6 +6,9 @@ RewriteCond %{HTTPS} off [OR]
 RewriteCond %{HTTP_HOST} !^www\.prjlogistics\.co\.uk$ [NC]
 RewriteRule ^(.*)$ https://www.prjlogistics.co.uk/$1 [R=301,L]
 
+# Old addresses of the partner portal open the current one
+RewriteRule ^(gmt|trident|tridentltd)\.html$ https://www.prjlogistics.co.uk/clientportal.html [R=301,L,NC]
+
 # 2. No folder listings: nobody can see a list of the files on the server.
 Options -Indexes
 
