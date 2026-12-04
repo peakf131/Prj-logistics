@@ -1413,9 +1413,9 @@ function diaInvoiceList(){const box=el('div','obox');box.appendChild(el('h3','',
     box.appendChild(r)});
   return box}
 /* ---------- 🤝 GMT jobs: customers email us from → to, we pass the job to GMT and keep a commission; photo of the delivery goes to the customer ---------- */
-let bkCopy=null,bkOld=false,bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
+let bkPartnerOn=false,bkCopy=null,bkOld=false,bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
 const BK_COL={'New':'#6B7A90','Sent to GMT':'#1F6FEB','Collected':'#B26B00','Delivered':'#2F6B0F','Invoiced':'#7A3FB0','Paid':'#0E7C66','Cancelled':'#B42318'};
-async function loadBroker(){try{const a=await api({action:'admin_broker'});bkOld=!a.ok&&/unknown action/i.test(a.message||'');bkItems=a.ok?a.items:[];bkKnown=a.known||[];if(a.statuses)bkStatuses=a.statuses;if(!a.ok&&!bkOld)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
+async function loadBroker(){try{const a=await api({action:'admin_broker'});bkOld=!a.ok&&/unknown action/i.test(a.message||'');bkItems=a.ok?a.items:[];bkKnown=a.known||[];bkPartnerOn=!!a.partnerOn;if(a.statuses)bkStatuses=a.statuses;if(!a.ok&&!bkOld)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
 /* a photo from the phone camera, a file or the clipboard -> small JPEG (long side 1600 px) */
 /* the same strip as the driver app: under the photo (nothing of the goods covered) our logo, the website, the customer ref and the date */
 function bkBrand(x,w,h,band,label){
@@ -1456,6 +1456,12 @@ function renderBroker(){
     if(us.length){tile('Customers pay us ('+us.length+')',gbp(U(us,'priceGross')));tile('We pay GMT',gbp(U(us,'costGross')))}}if(S('vatToHmrc'))tile('VAT to HMRC',gbp(S('vatToHmrc')),'#7A3FB0');tile('Our commission',gbp(tm),tm<0?'#B42318':'#2F6B0F');
   const unpaid=bkItems.filter(x=>['Delivered','Invoiced'].includes(x.status));if(unpaid.length)tile('Not paid yet ('+unpaid.length+')',gbp(unpaid.reduce((t,x)=>t+(x.billing==='gmt'?x.invoiceGmtGross:(x.priceGross||x.price)),0)),'#B26B00');
   list.appendChild(sum);
+  {const pb=el('details','obox');const sm=el('summary','','🔑 GMT portal: '+(bkPartnerOn?'on':'off'));sm.style.cssText='cursor:pointer;font-weight:700';pb.appendChild(sm);
+    pb.appendChild(el('div','sub','GMT (Trident Professional Services Ltd) logs in at prjlogistics.co.uk/gmt.html (username: gmt). They see only jobs where GMT invoices the customer, without customer emails or phone numbers. They write the CX driver cost, their invoice, and when they paid you.'));
+    const pr=el('div');pr.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';const pi=el('input');pi.type='text';pi.placeholder='new password for GMT (10+ characters)';pi.autocomplete='off';pi.style.cssText='flex:1 1 260px';
+    const ps=el('button','btn g','Set password');ps.onclick=async()=>{const d=await api({action:'admin_partner_pw',password:pi.value});if(!d.ok){toast(d.message||'Not saved',true);return}bkPartnerOn=true;toast('GMT password saved. Give it to GMT by phone.');renderBroker()};
+    pr.append(pi,ps);if(bkPartnerOn){const po=el('button','btn o','Turn off');po.onclick=async()=>{if(!confirm('Turn off the GMT portal? GMT will be logged out.'))return;const d=await api({action:'admin_partner_pw',off:true});if(d.ok){bkPartnerOn=false;toast('GMT portal turned off.');renderBroker()}};pr.appendChild(po)}
+    const lk=el('a','btn o','Open portal ↗');lk.href='gmt.html';lk.target='_blank';lk.rel='noopener';lk.style.textDecoration='none';pr.appendChild(lk);pb.appendChild(pr);list.appendChild(pb)}
   if(bkEdit)list.appendChild(bkForm(bkEdit==='new'?null:bkItems.find(x=>x.id===bkEdit)));
   const sb=el('input');sb.type='search';sb.placeholder='Search customer, address, ref…';sb.value=bkQ;sb.style.marginBottom='10px';sb.oninput=()=>{bkQ=sb.value;const p=sb.selectionStart;renderBroker();const n=list.querySelector('input[type=search]');if(n){n.focus();n.setSelectionRange(p,p)}};list.appendChild(sb);
   const q=bkQ.trim().toLowerCase();
@@ -1482,7 +1488,7 @@ function bkForm(ed){
   const iF=inp(ed&&ed.from,'collection address / postcode',200);iF.setAttribute('list','bkAddr');fld('From',iF,true);
   const iT=inp(ed&&ed.to,'delivery address / postcode',200);iT.setAttribute('list','bkAddr');fld('To',iT,true);
   let lv={};try{lv=JSON.parse(localStorage.getItem('prj_bk_vat')||'{}')}catch(e){}
-  const iB=el('select');iB.appendChild(new Option('GMT invoices the customer, we invoice GMT our share','gmt'));iB.appendChild(new Option('We invoice the customer, GMT invoices us','us'));iB.value=ed?ed.billing:(lv.bill||'gmt');fld('Who invoices the customer',iB,true);
+  const iB=el('select');iB.appendChild(new Option('GMT (Trident Professional Services Ltd) invoices the customer, we invoice them our share','gmt'));iB.appendChild(new Option('We invoice the customer, GMT invoices us','us'));iB.value=ed?ed.billing:(lv.bill||'gmt');fld('Who invoices the customer',iB,true);
   const iSh=inp(ed&&ed.billing==='gmt'?String(ed.share):(lv.share||'50'),'50');iSh.inputMode='decimal';
   const iPr=inp(ed?String(ed.price||''):'','e.g. 90');iPr.inputMode='decimal';fld('Customer pays £ (without VAT)',iPr);
   const iCo=inp(ed?String(ed.cost||''):(lv.cost||'56'),'e.g. 56');iCo.inputMode='decimal';const coL=fld('GMT cost £ (without VAT)',iCo).previousSibling;const shW=fld('Our share of what is left %',iSh).parentNode;
@@ -1500,7 +1506,7 @@ function bkForm(ed){
       ln('GMT invoices the customer: '+gbp(p)+' + VAT '+gbp(k.pv)+' = '+gbp(k.pg));
       ln('CX driver (GMT pays him): '+gbp(c));
       ln('Left to split: '+gbp(k.left)+' → GMT '+gbp(k.gmtHalf)+' · us '+gbp(k.inv)+' ('+sh+'%)');
-      ln('We invoice GMT: '+gbp(k.inv)+(k.iv?' + VAT '+gbp(k.iv)+' = '+gbp(k.ig):' (no VAT)'));
+      ln('We invoice Trident Professional Services Ltd (GMT): '+gbp(k.inv)+(k.iv?' + VAT '+gbp(k.iv)+' = '+gbp(k.ig):' (no VAT)'));
       if(v==='flat')ln('VAT to HMRC: '+(fr?fr+'% of '+gbp(k.ig)+' = '+gbp(k.h):'write your flat rate %'));
       if(v==='standard')ln('VAT to HMRC: '+gbp(k.h));
       const b=el('b','','Our earnings: '+gbp(k.comm));b.style.color=k.comm<0?'#B42318':'#2F6B0F';cm.appendChild(b);return}
@@ -1552,8 +1558,11 @@ function bkCard(x){
   t.appendChild(el('b','',x.customer+(x.custRef?' · ref '+x.custRef:'')));
   t.appendChild(el('div','',x.from+'  →  '+x.to));
   t.appendChild(el('div','sub',diaDayLabel(x.date)+(x.partnerRef?' · GMT '+x.partnerRef:'')+(x.email?' · '+x.email:' · no email')+(x.phone?' · '+x.phone:'')));
-  const money=x.billing==='gmt'?el('div','sub','Customer '+gbp(x.price)+' − CX driver '+gbp(x.cost)+' = '+gbp(x.price-x.cost)+', our '+x.share+'% · we invoice GMT '+gbp(x.invoiceGmtGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = '):el('div','sub','Customer '+gbp(x.priceGross)+(x.priceVat?' (incl. VAT '+gbp(x.priceVat)+')':' (no VAT)')+' − GMT '+gbp(x.costGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = ');const mb=el('b','',gbp(x.commission));mb.style.color=x.commission<0?'#B42318':'#2F6B0F';money.appendChild(mb);t.appendChild(money);
+  const money=x.billing==='gmt'?el('div','sub','Customer '+gbp(x.base)+' − CX driver '+gbp(x.cost)+' = '+gbp(x.left)+', our '+x.share+'% · we invoice GMT '+gbp(x.invoiceGmtGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = '):el('div','sub','Customer '+gbp(x.priceGross)+(x.priceVat?' (incl. VAT '+gbp(x.priceVat)+')':' (no VAT)')+' − GMT '+gbp(x.costGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = ');const mb=el('b','',gbp(x.commission));mb.style.color=x.commission<0?'#B42318':'#2F6B0F';money.appendChild(mb);t.appendChild(money);
   if(x.notes){const n=el('div','sub',x.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
+  if(x.billing==='gmt'&&(x.gmtInvNo||x.costByGmt||x.paidUs||x.gmtNote)){const gl=el('div','sub','🤝 From GMT: '+[x.costByGmt?'CX driver '+gbp(x.cost):'',x.gmtInvNo?'invoice '+x.gmtInvNo+' '+gbp(x.gmtInvNet)+' + VAT '+gbp(x.gmtInvVat):'',x.custPaid?'customer paid '+diaDayLabel(x.custPaid):'',x.paidUs?'✅ paid us '+diaDayLabel(x.paidUs):'not paid us yet'].filter(Boolean).join(' · '));gl.style.color='#1F6FEB';t.appendChild(gl);
+    if(x.priceMismatch){const w=el('div','sub','⚠ GMT invoiced '+gbp(x.gmtInvNet)+', not the agreed '+gbp(x.price)+'. The split uses their invoice.');w.style.cssText='color:#B42318;font-weight:600';t.appendChild(w)}
+    if(x.gmtNote){const n=el('div','sub','GMT note: '+x.gmtNote);n.style.whiteSpace='pre-wrap';t.appendChild(n)}}
   if(x.sentAt){const s=el('div','sub','📧 Photo emailed '+fmt(x.sentAt));s.style.color='#2F6B0F';t.appendChild(s)}
   top.appendChild(t);
   const st=el('select');st.style.width='auto';bkStatuses.forEach(s=>st.appendChild(new Option(s,s)));st.value=x.status;st.style.color=BK_COL[x.status]||'';st.style.fontWeight='700';

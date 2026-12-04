@@ -178,6 +178,7 @@ function doPost(e) {
     if (d.action === 'busy') return handleBusy(d, out);
     if (d.action === 'lead_submit') return handleLeadSubmit(d, out);
     if (/^client_/.test(String(d.action))) return handleClient(d, out);
+    if (/^partner_/.test(String(d.action))) return out.setContent(JSON.stringify(handlePartner(d)));
     if (/^admin_/.test(String(d.action))) return handleAdmin(d, out);
 
     // contact form
@@ -478,7 +479,7 @@ function handleAdmin(d, out) {
 
     if (d.action === 'admin_quick_quote') return send(quickQuote(d, auth.name));
     if (d.action === 'admin_companies') return send({ ok: true, companies: allCompanies() });
-    if (d.action === 'admin_broker') { const items = brokerList(); return send({ ok: true, items: items, statuses: BROKER_STATUS, known: brokerKnown(items) }); }
+    if (d.action === 'admin_broker') { const items = brokerList(); return send({ ok: true, items: items, statuses: BROKER_STATUS, known: brokerKnown(items), partnerOn: !!props().getProperty('pw_partner_' + PARTNER) }); }
     if (d.action === 'admin_spend') return send({ ok: true, items: spendList(), categories: SPEND_CATS, people: Object.keys(USERS).map(u => String(USERS[u].name)) });
     if (d.action === 'admin_diary') {
       const inv = dinvMap(), names = Object.keys(USERS).map(u => String(USERS[u].name)), iss = {};
@@ -610,6 +611,7 @@ function handleAdmin(d, out) {
       if (d.action === 'admin_spend_paid') return send(spendPaid(cleanText(d.id, 20), !!d.paid, auth.name));
       if (d.action === 'admin_spend_delete') return send(spendDelete(cleanText(d.id, 20)));
       if (d.action === 'admin_broker_save') return send(brokerSave(d, auth.name));
+      if (d.action === 'admin_partner_pw') return send(partnerSetPassword(d, auth.name));
       if (d.action === 'admin_broker_status') return send(brokerStatus(d, auth.name));
       if (d.action === 'admin_broker_delete') return send(brokerDelete(d.id));
       if (d.action === 'admin_broker_pod') return send(brokerPod(d, auth.name));
@@ -3471,7 +3473,7 @@ const BROKER_STATUS = ['New', 'Sent to GMT', 'Collected', 'Delivered', 'Invoiced
 function brokerSheet() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName('Broker');
-  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %', 'Billing', 'Our share %']); }
+  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %', 'Billing', 'Our share %', 'GMT invoice no', 'GMT invoice net', 'GMT invoice VAT', 'Customer paid GMT', 'GMT paid us', 'GMT note', 'GMT updated', 'Driver cost from GMT']); }
   return sh;
 }
 function brokerRow(r) {
@@ -3479,11 +3481,12 @@ function brokerRow(r) {
   const d = r[1] instanceof Date ? Utilities.formatDate(r[1], 'Europe/London', 'yyyy-MM-dd') : String(r[1] || '');
   const price = Number(r[7]) || 0, cost = Number(r[8]) || 0, r2 = n => Math.round(n * 100) / 100;
   const vat = ['none', 'standard', 'flat'].indexOf(String(r[19])) >= 0 ? String(r[19]) : 'none', costVatOn = String(r[20]) === 'yes', flat = Number(r[21]) || 0;
+  const gmtInvNet = Number(r[25]) || 0, base = gmtInvNet > 0 ? gmtInvNet : price;   // GMT's real invoice to the customer, once they write it
   const billing = String(r[22]) === 'gmt' ? 'gmt' : 'us', share = String(r[23]) === '' ? 100 : Number(r[23]);
   let pv, cv, pg, cg, hmrc, comm, inv = 0, invVat = 0;
   if (billing === 'gmt') {   // GMT invoices our customer (price + VAT), keeps its cost, we invoice GMT the difference
-    pv = r2(price * 0.2); pg = r2(price + pv); cv = 0; cg = cost;
-    inv = r2((price - cost) * share / 100);   // what is left after the CX driver, split with GMT
+    pv = r2(base * 0.2); pg = r2(base + pv); cv = 0; cg = cost;
+    inv = r2((base - cost) * share / 100);   // what is left after the CX driver, split with GMT
     invVat = vat === 'none' ? 0 : r2(inv * 0.2);
     hmrc = vat === 'standard' ? invVat : vat === 'flat' ? r2((inv + invVat) * flat / 100) : 0;
     comm = vat === 'flat' ? r2(inv + invVat - hmrc) : inv;
@@ -3492,7 +3495,9 @@ function brokerRow(r) {
     hmrc = vat === 'standard' ? r2(pv - cv) : vat === 'flat' ? r2(pg * flat / 100) : 0;
     comm = vat === 'standard' ? r2(price - cost) : vat === 'flat' ? r2(pg - hmrc - cg) : r2(price - cg);
   }
-  return { billing: billing, share: share, invoiceGmt: inv, invoiceGmtVat: invVat, invoiceGmtGross: r2(inv + invVat), vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
+  return { billing: billing, share: share, base: base, left: r2(base - cost), gmtShare: billing === 'gmt' ? r2(base - cost - inv) : 0,
+    gmtInvNo: String(r[24] || ''), gmtInvNet: gmtInvNet, gmtInvVat: Number(r[26]) || 0, custPaid: String(r[27] || ''), paidUs: String(r[28] || ''), gmtNote: String(r[29] || ''),
+    gmtUpdatedAt: r[30] instanceof Date ? r[30].toISOString() : String(r[30] || ''), costByGmt: String(r[31]) === 'yes', priceMismatch: gmtInvNet > 0 && Math.abs(gmtInvNet - price) > 0.005, invoiceGmt: inv, invoiceGmtVat: invVat, invoiceGmtGross: r2(inv + invVat), vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
     price: price, cost: cost, commission: comm, status: String(r[9] || 'New'), notes: String(r[10] || ''), partnerRef: String(r[11] || ''),
     photos: String(r[12] || '').split(' ').filter(Boolean), sentAt: iso(r[13]), addedAt: iso(r[14]), updatedAt: iso(r[15]), by: String(r[16] || ''), custRef: String(r[17] || ''), partner: String(r[18] || 'GMT') };
 }
@@ -3532,6 +3537,75 @@ function brokerKnown(items) {
   } catch (e) {}
   return Object.keys(by).map(k => by[k]).filter(x => x.company || x.email).slice(0, 2000);
 }
+/* ===================== GMT partner portal (gmt.html): GMT logs in, sees the jobs they invoice, writes what the CX driver cost,
+   their invoice to the customer and payments; both sides see the same split. No customer emails or phone numbers are shown. ===================== */
+const PARTNER = 'gmt';
+function makePartnerToken() {
+  const exp = Date.now() + SESSION_DAYS * 86400000, ver = props().getProperty('ver_partner_' + PARTNER) || '1';
+  const body = 'p|' + PARTNER + '|' + exp + '|' + ver;
+  return body + '|' + sign(body);
+}
+function checkPartnerToken(key) {
+  const p = String(key || '').split('|');
+  if (p.length !== 5 || p[0] !== 'p' || p[1] !== PARTNER) return false;
+  if (!(Number(p[2]) > Date.now()) || p[3] !== (props().getProperty('ver_partner_' + PARTNER) || '1')) return false;
+  if (!props().getProperty('pw_partner_' + PARTNER)) return false;
+  return sign(p.slice(0, 4).join('|')) === p[4];
+}
+function partnerSetPassword(d, by) {
+  const pw = String(d.password || '');
+  if (d.off) { props().deleteProperty('pw_partner_' + PARTNER); props().setProperty('ver_partner_' + PARTNER, String(Number(props().getProperty('ver_partner_' + PARTNER) || '1') + 1)); return { ok: true, set: false }; }
+  if (pw.length < 10) return { ok: false, message: 'The password must be at least 10 characters.' };
+  const salt = Utilities.getUuid();
+  props().setProperty('pw_partner_' + PARTNER, salt + ':' + hashPassword(salt, pw));
+  props().setProperty('ver_partner_' + PARTNER, String(Number(props().getProperty('ver_partner_' + PARTNER) || '1') + 1));
+  try { logUpload('-', 'GMT portal password set by ' + by, by, 0); } catch (e) {}
+  return { ok: true, set: true };
+}
+function partnerRow(j) {
+  return { id: j.id, date: j.date, customer: j.customer, from: j.from, to: j.to, custRef: j.custRef, partnerRef: j.partnerRef, status: j.status, notes: j.notes,
+    price: j.price, cost: j.cost, costByGmt: j.costByGmt, base: j.base, left: j.left, share: j.share, gmtShare: j.gmtShare, prjNet: j.invoiceGmt, prjVat: j.invoiceGmtVat, prjGross: j.invoiceGmtGross,
+    gmtInvNo: j.gmtInvNo, gmtInvNet: j.gmtInvNet, gmtInvVat: j.gmtInvVat, custPaid: j.custPaid, paidUs: j.paidUs, gmtNote: j.gmtNote, gmtUpdatedAt: j.gmtUpdatedAt,
+    priceMismatch: j.priceMismatch, photos: j.photos, delivered: j.sentAt };
+}
+function handlePartner(d) {
+  if (d.action === 'partner_login') {
+    const cache = CacheService.getScriptCache(), fails = Number(cache.get('lf_partner') || 0);
+    if (fails >= 10) return { ok: false, message: 'Too many wrong attempts. Try again in 10 minutes.' };
+    const stored = props().getProperty('pw_partner_' + PARTNER), user = String(d.username || '').trim().toLowerCase();
+    if (stored && user === PARTNER && String(d.password || '')) {
+      const salt = stored.split(':')[0];
+      if (hashPassword(salt, String(d.password)) === stored.slice(salt.length + 1)) { cache.remove('lf_partner'); return { ok: true, token: makePartnerToken() }; }
+    }
+    cache.put('lf_partner', String(fails + 1), 600);
+    return { ok: false, message: 'Wrong username or password.' };
+  }
+  if (!checkPartnerToken(d.key)) return { ok: false, login: true, message: 'Please log in again.' };
+  if (d.action === 'partner_jobs') return { ok: true, items: brokerList().filter(j => j.billing === 'gmt').map(partnerRow) };
+  if (d.action === 'partner_save') {
+    const f = brokerFind(cleanText(d.id, 20));
+    if (!f) return { ok: false, message: 'Job not found. Refresh the list.' };
+    const job = brokerRow(f.r);
+    if (job.billing !== 'gmt') return { ok: false, message: 'Job not found. Refresh the list.' };
+    const it = d.item || {}, num = v => String(v == null ? '' : v).trim() === '' ? '' : priceNum(v), day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+    const cost = num(it.cost), net = num(it.invNet);
+    if ((cost !== '' && cost > 100000) || (net !== '' && net > 100000)) return { ok: false, message: 'Check the amounts.' };
+    let vat = num(it.invVat); if (vat === '' && net !== '') vat = Math.round(net * 20) / 100;
+    if (cost !== '') { f.sh.getRange(f.n, 9).setValue(cost); f.r[8] = cost; }
+    const keep = (k, i, v) => it[k] === undefined ? (f.r[i] == null ? '' : f.r[i]) : v;   // fields not sent are kept
+    const vals = [keep('invNo', 24, safeCell(cleanText(it.invNo, 40))), keep('invNet', 25, net), keep('invNet', 26, vat), keep('custPaid', 27, day(it.custPaid)), keep('paidUs', 28, day(it.paidUs)),
+      keep('note', 29, safeCell(String(it.note || '').replace(/\r/g, '').trim().slice(0, 800))), new Date(), cost !== '' ? 'yes' : (f.r[31] || '')];
+    f.sh.getRange(f.n, 25, 1, 8).setValues([vals]);
+    vals.forEach((v, i) => { f.r[24 + i] = v; });
+    const st = String(it.status || '');
+    if (st && st !== job.status && ['Sent to GMT', 'Collected', 'Delivered'].indexOf(st) >= 0 && ['Invoiced', 'Paid', 'Cancelled'].indexOf(job.status) < 0) { f.sh.getRange(f.n, 10).setValue(st); f.r[9] = st; }
+    f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), 'GMT']]);
+    const nj = brokerRow(f.r);
+    try { notifyPhones('🤝 GMT updated a job\n' + nj.customer + ' · ' + nj.from.split(',')[0] + ' → ' + nj.to.split(',')[0] + '\nCX driver ' + priceText(nj.cost) + ' · our share ' + priceText(nj.invoiceGmtGross) + (nj.paidUs ? '\nGMT says they paid us on ' + nj.paidUs : '')); } catch (e) {}
+    return { ok: true, item: partnerRow(nj) };
+  }
+  return { ok: false, message: 'Unknown action.' };
+}
 function brokerFind(id) {
   const sh = brokerSheet(), rows = sh.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) if (String(rows[i][0]) === String(id)) return { sh: sh, n: i + 1, r: rows[i] };
@@ -3562,7 +3636,7 @@ function brokerSave(d, by) {
     if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
     const r = [f.r[0]].concat(vals, [f.r[12] || '', f.r[13] || '', f.r[14] || now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals);
     f.sh.getRange(f.n, 1, 1, 24).setValues([r]);
-    return { ok: true, item: brokerRow(r) };
+    return { ok: true, item: brokerRow(r.concat(f.r.slice(24))) };
   }
   const r = [Utilities.getUuid().replace(/-/g, '').slice(0, 10)].concat(vals, ['', '', now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals);
   brokerSheet().appendRow(r);
