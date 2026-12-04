@@ -3879,8 +3879,8 @@ function handlePartner(d) {
   if (d.action === 'partner_login') {
     const cache = CacheService.getScriptCache(), fails = Number(cache.get('lf_partner') || 0);
     if (fails >= 10) return { ok: false, message: 'Too many wrong attempts. Try again in 10 minutes.' };
-    const stored = props().getProperty('pw_partner_' + PARTNER), user = String(d.username || '').trim().toLowerCase();
-    if (stored && (user === PARTNER || user === 'trident' || user === 'tridentltd') && String(d.password || '')) {
+    const stored = props().getProperty('pw_partner_' + PARTNER), user = String(d.username || '').toLowerCase().replace(/[^a-z0-9]/g, '');   // "Trident Professional Services Ltd" -> tridentprofessionalservicesltd
+    if (stored && ['tridentprofessionalservicesltd', 'tridentprofessionalservices', 'tridentltd', 'trident', PARTNER].indexOf(user) >= 0 && String(d.password || '')) {
       const salt = stored.split(':')[0];
       if (hashPassword(salt, String(d.password)) === stored.slice(salt.length + 1)) { cache.remove('lf_partner'); return { ok: true, token: makePartnerToken() }; }
     }
