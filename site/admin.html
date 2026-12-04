@@ -423,6 +423,7 @@ function render(){
   {const b=el('button','','🧾 Invoices');b.setAttribute('aria-pressed',tab==='__inv');b.onclick=()=>{tab='__inv';render()};tabs.appendChild(b)}
   {const b=el('button','','📒 Diary');b.setAttribute('aria-pressed',tab==='__dia');b.onclick=()=>{tab='__dia';render()};tabs.appendChild(b)}
   {const b=el('button','','💷 Spending');b.setAttribute('aria-pressed',tab==='__spd');b.onclick=()=>{tab='__spd';render()};tabs.appendChild(b)}
+  {const b=el('button','','🤝 GMT jobs');b.setAttribute('aria-pressed',tab==='__gmt');const n=bkItems?bkItems.filter(x=>['New','Sent to GMT','Collected'].includes(x.status)).length:0;if(n)b.appendChild(el('i','',String(n)));b.onclick=()=>{tab='__gmt';render()};tabs.appendChild(b)}
   {const b=el('button','','📣 Outreach');b.setAttribute('aria-pressed',tab==='__out');b.onclick=()=>{tab='__out';render()};tabs.appendChild(b)}
   {const b=el('button','','Clients');b.setAttribute('aria-pressed',tab==='__cli');b.onclick=()=>{tab='__cli';loadClients();render()};tabs.appendChild(b)}
   {const b=el('button','','Records');b.setAttribute('aria-pressed',tab==='__rec');b.onclick=()=>{tab='__rec';render()};tabs.appendChild(b)}
@@ -436,6 +437,7 @@ function render(){
   if(tab==='__inv'){renderInvoices();return}
   if(tab==='__dia'){renderDiary();return}
   if(tab==='__spd'){renderSpend();return}
+  if(tab==='__gmt'){renderBroker();return}
   if(tab==='__out'){renderOutreach();return}
   const q=$('q').value.trim().toLowerCase(),list=$('list');
   const open=[...list.querySelectorAll('.job.open')].map(x=>x.dataset.ref);
@@ -1410,6 +1412,131 @@ function diaInvoiceList(){const box=el('div','obox');box.appendChild(el('h3','',
     else sm('🗑 Delete','r',async()=>{if(!confirm('Delete cancelled invoice '+v.number+' ('+v.driver+') from the list for good?'))return;const x=await api({action:'admin_diary_invoice_delete',number:v.number,driver:v.driver,created:v.created});if(!x.ok){toast(x.message||'Not deleted',true);return}diaInv=diaInv.filter(y=>y!==v);toast('Invoice '+v.number+' deleted.');renderDiary()});
     box.appendChild(r)});
   return box}
+/* ---------- 🤝 GMT jobs: customers email us from → to, we pass the job to GMT and keep a commission; photo of the delivery goes to the customer ---------- */
+let bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
+const BK_COL={'New':'#6B7A90','Sent to GMT':'#1F6FEB','Collected':'#B26B00','Delivered':'#2F6B0F','Invoiced':'#7A3FB0','Paid':'#0E7C66','Cancelled':'#B42318'};
+async function loadBroker(){try{const a=await api({action:'admin_broker'});bkItems=a.ok?a.items:[];if(a.statuses)bkStatuses=a.statuses;if(!a.ok)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
+/* a photo from the phone camera, a file or the clipboard -> small JPEG (long side 1600 px) */
+function bkShrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.82))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Not a picture'))};im.src=u})}
+async function bkAddFiles(id,files){const list=[...files].filter(f=>/^image\//.test(f.type));if(!list.length){toast('That is not a picture.',true);return}
+  bkPics[id]=bkPics[id]||[];for(const f of list){if(bkPics[id].length>=6){toast('Up to 6 photos at a time.',true);break}try{bkPics[id].push(await bkShrink(f))}catch(e){toast('Could not read the picture.',true)}}
+  bkOpen=id;renderBroker()}
+document.addEventListener('paste',e=>{if(tab!=='__gmt'||!bkOpen)return;const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(!fs.length)return;e.preventDefault();bkAddFiles(bkOpen,fs)});
+function bkGmtText(x){return 'Collection: '+x.from+'\nDelivery: '+x.to+'\nDate: '+diaDayLabel(x.date)+(x.custRef?'\nCustomer ref: '+x.custRef:'')+(x.notes?'\nNotes: '+x.notes:'')}
+function renderBroker(){
+  const list=$('list');list.textContent='';
+  if(!bkMonth)bkMonth=new Date().toISOString().slice(0,7);
+  const bar=el('div','pbar');
+  const shift=n=>{const [y,m]=bkMonth.split('-').map(Number);const x=new Date(y,m-1+n,1);bkMonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');renderBroker()};
+  const pv=el('button','btn o','‹');pv.onclick=()=>shift(-1);const nx=el('button','btn o','›');nx.onclick=()=>shift(1);
+  const mt=el('b','',monthName(bkMonth));mt.style.cssText='font-size:1.15rem;min-width:9.5rem;text-align:center';bar.append(pv,mt,nx);
+  const nb=el('button','btn g','➕ New job');nb.onclick=()=>{bkEdit='new';renderBroker();setTimeout(()=>{const f=$('bkCust');if(f)f.focus()},50)};bar.appendChild(nb);
+  list.appendChild(bar);
+  if(!bkItems){list.appendChild(el('div','empty','Loading…'));loadBroker();return}
+  const inM=bkItems.filter(x=>x.date.slice(0,7)===bkMonth&&x.status!=='Cancelled');
+  const sum=el('div','rtiles');const tile=(t,v,col)=>{const b=el('div','rtile');b.appendChild(el('span','',t));const vb=el('b','',v);if(col)vb.style.color=col;b.appendChild(vb);sum.appendChild(b)};
+  const tp=inM.reduce((t,x)=>t+x.price,0),tc=inM.reduce((t,x)=>t+x.cost,0);
+  tile('Jobs in '+monthName(bkMonth).split(' ')[0],String(inM.length));tile('Customers pay',gbp(tp));tile('GMT cost',gbp(tc));tile('Our commission',gbp(tp-tc),tp-tc<0?'#B42318':'#2F6B0F');
+  const unpaid=bkItems.filter(x=>['Delivered','Invoiced'].includes(x.status));if(unpaid.length)tile('Not paid yet ('+unpaid.length+')',gbp(unpaid.reduce((t,x)=>t+x.price,0)),'#B26B00');
+  list.appendChild(sum);
+  if(bkEdit)list.appendChild(bkForm(bkEdit==='new'?null:bkItems.find(x=>x.id===bkEdit)));
+  const sb=el('input');sb.type='search';sb.placeholder='Search customer, address, ref…';sb.value=bkQ;sb.style.marginBottom='10px';sb.oninput=()=>{bkQ=sb.value;const p=sb.selectionStart;renderBroker();const n=list.querySelector('input[type=search]');if(n){n.focus();n.setSelectionRange(p,p)}};list.appendChild(sb);
+  const q=bkQ.trim().toLowerCase();
+  // open jobs from any month first, then the rest of this month
+  const open=bkItems.filter(x=>['New','Sent to GMT','Collected'].includes(x.status));
+  const rows=(q?bkItems.filter(x=>[x.customer,x.email,x.from,x.to,x.custRef,x.partnerRef,x.notes].join(' ').toLowerCase().includes(q)):open.concat(bkItems.filter(x=>x.date.slice(0,7)===bkMonth&&!open.includes(x))));
+  if(!rows.length){list.appendChild(el('div','empty',q?'Nothing found.':'No GMT jobs this month. Press “➕ New job” when a customer emails a collection.'));return}
+  rows.forEach(x=>list.appendChild(bkCard(x)))}
+function bkForm(ed){
+  const box=el('div','obox');box.appendChild(el('h3','',ed?'✏️ Edit job':'➕ New GMT job'));
+  const g=el('div','grid2');const fld=(lab,node,wide)=>{const w=el('div');if(wide)w.style.gridColumn='1/-1';w.appendChild(el('label','',lab));w.appendChild(node);g.appendChild(w);return node};
+  const inp=(v,ph,max)=>{const i=el('input');i.value=v||'';if(ph)i.placeholder=ph;if(max)i.maxLength=max;return i};
+  const today=new Date().toISOString().slice(0,10);
+  const iD=el('input');iD.type='date';iD.value=ed?ed.date:today;fld('Date',iD);
+  const iS=el('select');bkStatuses.forEach(s=>iS.appendChild(new Option(s,s)));iS.value=ed?ed.status:'New';fld('Status',iS);
+  const iC=inp(ed&&ed.customer,'e.g. Kall Kwik Bracknell',100);iC.id='bkCust';fld('Customer',iC);
+  const iE=inp(ed&&ed.email,'for the delivery photo',120);iE.type='email';fld('Customer email',iE);
+  const iP=inp(ed&&ed.phone,'optional',40);iP.type='tel';fld('Phone',iP);
+  const iR=inp(ed&&ed.custRef,'their PO / order no. (optional)',60);fld('Customer ref',iR);
+  const iF=inp(ed&&ed.from,'collection address / postcode',200);fld('From',iF,true);
+  const iT=inp(ed&&ed.to,'delivery address / postcode',200);fld('To',iT,true);
+  const iPr=inp(ed?String(ed.price||''):'','e.g. 90');iPr.inputMode='decimal';fld('Customer pays £',iPr);
+  const iCo=inp(ed?String(ed.cost||''):'','e.g. 70');iCo.inputMode='decimal';fld('GMT cost £',iCo);
+  const iG=inp(ed&&ed.partnerRef,'GMT job no. (optional)',60);fld('GMT ref',iG);
+  const cm=el('div');cm.style.cssText='align-self:end;padding:10px 0;font-weight:700';g.appendChild(cm);
+  const upd=()=>{const p=parseFloat(iPr.value.replace(/[^\d.]/g,''))||0,c=parseFloat(iCo.value.replace(/[^\d.]/g,''))||0;cm.textContent='Commission: '+gbp(p-c)+(p>0?' ('+Math.round((p-c)/p*100)+'%)':'');cm.style.color=p-c<0?'#B42318':'#2F6B0F'};iPr.oninput=upd;iCo.oninput=upd;upd();
+  const iN=el('textarea');iN.rows=2;iN.maxLength=1000;iN.placeholder='what, size, weight, contact on site, times…';iN.value=ed?ed.notes:'';fld('Notes',iN,true);
+  box.appendChild(g);
+  const er=el('div','err');box.appendChild(er);
+  const ac=el('div','acts');const sv=el('button','btn g',ed?'Save changes':'Add job');const cn=el('button','btn o','Cancel');cn.onclick=()=>{bkEdit=null;renderBroker()};ac.append(sv,cn);box.appendChild(ac);
+  sv.onclick=async()=>{er.textContent='';sv.disabled=true;
+    try{const d=await api({action:'admin_broker_save',item:{id:ed?ed.id:'',date:iD.value,status:iS.value,customer:iC.value.trim(),email:iE.value.trim(),phone:iP.value.trim(),custRef:iR.value.trim(),from:iF.value.trim(),to:iT.value.trim(),price:iPr.value.trim(),cost:iCo.value.trim(),partnerRef:iG.value.trim(),notes:iN.value.trim(),partner:'GMT'}});
+      if(!d.ok){er.textContent=d.message||'Not saved';sv.disabled=false;return}
+      if(ed)bkItems=bkItems.map(x=>x.id===ed.id?d.item:x);else bkItems.unshift(d.item);
+      bkEdit=null;bkMonth=d.item.date.slice(0,7);toast((ed?'Saved: ':'Added: ')+d.item.customer+' · commission '+gbp(d.item.commission));renderBroker()}catch(e){er.textContent='Could not connect.';sv.disabled=false}};
+  return box}
+function bkCard(x){
+  const c=el('div','obox');c.style.borderLeft='5px solid '+(BK_COL[x.status]||'#6B7A90');
+  const top=el('div');top.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start';
+  const t=el('div');t.style.flex='1 1 260px';
+  t.appendChild(el('b','',x.customer+(x.custRef?' · ref '+x.custRef:'')));
+  t.appendChild(el('div','',x.from+'  →  '+x.to));
+  t.appendChild(el('div','sub',diaDayLabel(x.date)+(x.partnerRef?' · GMT '+x.partnerRef:'')+(x.email?' · '+x.email:' · no email')+(x.phone?' · '+x.phone:'')));
+  const money=el('div','sub',gbp(x.price)+' − GMT '+gbp(x.cost)+' = ');const mb=el('b','',gbp(x.commission));mb.style.color=x.commission<0?'#B42318':'#2F6B0F';money.appendChild(mb);t.appendChild(money);
+  if(x.notes){const n=el('div','sub',x.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
+  if(x.sentAt){const s=el('div','sub','📧 Photo emailed '+fmt(x.sentAt));s.style.color='#2F6B0F';t.appendChild(s)}
+  top.appendChild(t);
+  const st=el('select');st.style.width='auto';bkStatuses.forEach(s=>st.appendChild(new Option(s,s)));st.value=x.status;st.style.color=BK_COL[x.status]||'';st.style.fontWeight='700';
+  st.onchange=async()=>{try{const d=await api({action:'admin_broker_status',id:x.id,status:st.value});if(!d.ok){toast(d.message||'Not saved',true);st.value=x.status;return}bkItems=bkItems.map(y=>y.id===x.id?d.item:y);toast(x.customer+': '+st.value);renderBroker()}catch(e){toast('Could not connect',true);st.value=x.status}};
+  top.appendChild(st);c.appendChild(top);
+  const ac=el('div','acts');
+  const btn=(l,cl,f)=>{const b=el('button','btn '+cl,l);b.style.padding='6px 12px';b.onclick=f;ac.appendChild(b);return b};
+  btn('📋 Copy for GMT','o',async()=>{try{await navigator.clipboard.writeText(bkGmtText(x));toast('Copied. Paste it into your message to GMT.')}catch(e){prompt('Copy this for GMT:',bkGmtText(x))}});
+  btn(bkOpen===x.id?'📷 Hide photo':'📷 Delivery photo','g',()=>{bkOpen=bkOpen===x.id?null:x.id;renderBroker()});
+  btn('✏️ Edit','o',()=>{bkEdit=x.id;renderBroker();window.scrollTo({top:0,behavior:'smooth'})});
+  btn('🗑','r',async()=>{if(!confirm('Delete the job for '+x.customer+' ('+diaDayLabel(x.date)+')?'))return;const d=await api({action:'admin_broker_delete',id:x.id});if(!d.ok){toast(d.message||'Not deleted',true);return}bkItems=bkItems.filter(y=>y.id!==x.id);toast('Deleted.');renderBroker()});
+  c.appendChild(ac);
+  if(bkOpen===x.id)c.appendChild(bkPod(x));
+  return c}
+function bkPod(x){
+  const w=el('div');w.style.cssText='margin-top:12px;padding-top:12px;border-top:1px solid var(--line)';
+  const pics=bkPics[x.id]=bkPics[x.id]||[];
+  const drop=el('div');drop.style.cssText='border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;cursor:pointer';
+  drop.appendChild(el('b','','Paste the photo here (Ctrl+V), drop it, or tap to take / choose one'));
+  const fi=el('input');fi.type='file';fi.accept='image/*';fi.multiple=true;fi.hidden=true;fi.onchange=()=>bkAddFiles(x.id,fi.files);
+  drop.onclick=()=>fi.click();drop.ondragover=e=>{e.preventDefault();drop.style.background='rgba(119,183,43,.12)'};drop.ondragleave=()=>{drop.style.background=''};drop.ondrop=e=>{e.preventDefault();drop.style.background='';bkAddFiles(x.id,e.dataTransfer.files)};
+  w.append(drop,fi);
+  if(navigator.clipboard&&navigator.clipboard.read){const pb=el('button','btn o','📋 Paste photo from clipboard');pb.type='button';pb.style.cssText='padding:6px 12px;margin-top:8px';pb.onclick=async()=>{try{const its=await navigator.clipboard.read(),fs=[];for(const it of its){const ty=it.types.find(t=>/^image\//.test(t));if(ty)fs.push(new File([await it.getType(ty)],'paste.png',{type:ty}))}if(!fs.length){toast('No picture on the clipboard.',true);return}bkAddFiles(x.id,fs)}catch(e){toast('Use Ctrl+V (or long-press → Paste) instead.',true)}};w.appendChild(pb)}
+  const th=el('div');th.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0';
+  x.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Saved photo '+(i+1);im.style.cssText='width:96px;height:96px;object-fit:cover;border-radius:10px;border:2px solid #2F6B0F';a.appendChild(im);th.appendChild(a)});
+  pics.forEach((p,i)=>{const b=el('div');b.style.cssText='position:relative';const im=el('img');im.src=p;im.alt='New photo '+(i+1);im.style.cssText='width:96px;height:96px;object-fit:cover;border-radius:10px;border:2px solid #1F6FEB';const r=el('button','','✕');r.title='Remove';r.style.cssText='position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#B42318;color:#fff;cursor:pointer';r.onclick=()=>{pics.splice(i,1);renderBroker()};b.append(im,r);th.appendChild(b)});
+  if(x.photos.length||pics.length)w.appendChild(th);
+  if(x.photos.length)w.appendChild(el('div','sub','Green frame = already saved. Blue = new, goes with the email.'));
+  const g=el('div','grid2');const fld=(lab,node,wide)=>{const d=el('div');if(wide)d.style.gridColumn='1/-1';d.appendChild(el('label','',lab));d.appendChild(node);g.appendChild(d);return node};
+  const iE=el('input');iE.type='email';iE.value=x.email;iE.placeholder='customer@company.co.uk';fld('Send to',iE);
+  const iH=el('input');iH.placeholder='e.g. David (optional)';iH.maxLength=60;fld('Hello … (contact name)',iH);const iR=el('input');iR.placeholder='e.g. Sam at reception';iR.maxLength=80;fld('Received by (optional)',iR);
+  const now=new Date();const iW=el('input');iW.maxLength=60;iW.value=now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' at '+now.toTimeString().slice(0,5);fld('Delivered (date and time)',iW);
+  const iN=el('textarea');iN.rows=2;iN.maxLength=1000;iN.placeholder='optional message to the customer, e.g. Left with reception, 2 boxes.';fld('Message',iN,true);
+  w.appendChild(g);
+  const cl=el('label');cl.style.cssText='display:flex;gap:8px;align-items:center;margin:10px 0 0;text-transform:none;letter-spacing:normal;font-size:1rem;color:inherit;font-weight:600;cursor:pointer';
+  const cc=el('input');cc.type='checkbox';cc.style.cssText='width:20px;height:20px;margin:0';cc.checked=true;cl.append(cc,'Send a copy to contact@');w.appendChild(cl);
+  const er=el('div','err');w.appendChild(er);
+  const ac=el('div','acts');
+  const send=el('button','btn g',x.sentAt?'📧 Send again to customer':'📧 Email photo to customer');
+  const keep=el('button','btn o','💾 Only save the photo');
+  ac.append(send,keep);w.appendChild(ac);
+  const go=async(doSend)=>{er.textContent='';
+    if(doSend&&!pics.length&&!x.photos.length){er.textContent='Add a photo first.';return}
+    if(!doSend&&!pics.length){er.textContent='Add a photo first.';return}
+    if(doSend&&x.sentAt&&!confirm('The photo was already emailed '+fmt(x.sentAt)+'. Send again?'))return;
+    send.disabled=keep.disabled=true;send.textContent=doSend?'Sending…':send.textContent;
+    try{const d=await api({action:'admin_broker_pod',id:x.id,send:doSend,photos:pics.map(p=>p.split(',')[1]),to:iE.value.trim(),name:iH.value.trim(),receivedBy:iR.value.trim(),when:iW.value.trim(),note:iN.value.trim(),copy:cc.checked});
+      if(!d.ok){er.textContent=d.message||'Not sent';send.disabled=keep.disabled=false;send.textContent='📧 Email photo to customer';return}
+      bkItems=bkItems.map(y=>y.id===x.id?d.item:y);bkPics[x.id]=[];
+      if(doSend){bkOpen=null;toast('✅ Photo emailed to '+d.sentTo+'. Job marked '+d.item.status+'.')}else toast('Photo saved with the job.');
+      renderBroker()}catch(e){er.textContent='Could not connect. Check the internet and try again.';send.disabled=keep.disabled=false}};
+  send.onclick=()=>go(true);keep.onclick=()=>go(false);
+  return w}
 /* ---------- 💷 spending: fuel, ULEZ and other costs, with paid / not paid ---------- */
 let spMonth=null,spWho='',spItems=null,spCats=[],spDia=[],spEdit=null,spLast={};
 const SP_ICON={'Fuel':'⛽','ULEZ':'🚫','Congestion Charge':'🏙','Dart Charge':'🌉','Parking':'🅿️','Tolls':'🛣','Repairs & service':'🔧','Tyres':'🛞','Van wash':'🧽','Equipment':'🧰','Phone':'📱','Insurance':'🛡','Other':'🧾'};

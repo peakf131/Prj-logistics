@@ -138,7 +138,7 @@ class AppendSheet {
   statements(db) { return this.added.map(r => db.prepare('INSERT INTO rows (sheet, data) VALUES (?, ?)').bind(this.name, pack(r))); }
 }
 const APPEND_ONLY = ['Log'];
-const LOADED = ['Deliveries', 'Reviews', 'Clients', 'Problems', 'Messages', 'Notes', 'Invoices', 'Outreach', 'Companies', 'Diary', 'Spending', 'DiaryInvoices'];
+const LOADED = ['Deliveries', 'Reviews', 'Clients', 'Problems', 'Messages', 'Notes', 'Invoices', 'Outreach', 'Companies', 'Diary', 'Spending', 'DiaryInvoices', 'Broker'];
 
 /* ---------- the runtime for one request ---------- */
 class Runtime {
@@ -841,6 +841,7 @@ async function handleAdmin(d, out) {
 
     if (d.action === 'admin_quick_quote') return send(quickQuote(d, auth.name));
     if (d.action === 'admin_companies') return send({ ok: true, companies: allCompanies() });
+    if (d.action === 'admin_broker') return send({ ok: true, items: brokerList(), statuses: BROKER_STATUS });
     if (d.action === 'admin_spend') return send({ ok: true, items: spendList(), categories: SPEND_CATS, people: Object.keys(USERS).map(u => String(USERS[u].name)) });
     if (d.action === 'admin_diary') {
       const inv = dinvMap(), names = Object.keys(USERS).map(u => String(USERS[u].name)), iss = {};
@@ -971,6 +972,10 @@ async function handleAdmin(d, out) {
       if (d.action === 'admin_spend_save') return send(spendSave(d, auth.name));
       if (d.action === 'admin_spend_paid') return send(spendPaid(cleanText(d.id, 20), !!d.paid, auth.name));
       if (d.action === 'admin_spend_delete') return send(spendDelete(cleanText(d.id, 20)));
+      if (d.action === 'admin_broker_save') return send(brokerSave(d, auth.name));
+      if (d.action === 'admin_broker_status') return send(brokerStatus(d, auth.name));
+      if (d.action === 'admin_broker_delete') return send(brokerDelete(d.id));
+      if (d.action === 'admin_broker_pod') return send(brokerPod(d, auth.name));
       if (d.action === 'admin_diary_delete') return send(diaryDelete(cleanText(d.id, 20)));
       if (d.action === 'admin_outreach_save') return send(outreachSave(d, auth.name));
       if (d.action === 'admin_outreach_bulk') return send(outreachBulk(d, auth.name));
@@ -3762,6 +3767,120 @@ function diaryInvoiceStatus(d) {
   if (v.status === 'Void') return { ok: false, message: 'This invoice is void.' };
   dinvSheet().getRange(v.row, 8, 1, 2).setValues([[to, new Date()]]);
   return { ok: true };
+}
+
+/* ===================== brokered jobs (passed to GMT, we keep a commission): admin panel "GMT jobs" tab =====================
+   Sheet "Broker": ID | Date | Customer | Email | Phone | From | To | Price | GMT cost | Status | Notes | GMT ref | Photos | Sent | Added | Updated | By | Customer ref | Partner */
+const BROKER_STATUS = ['New', 'Sent to GMT', 'Collected', 'Delivered', 'Invoiced', 'Paid', 'Cancelled'];
+function brokerSheet() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('Broker');
+  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner']); }
+  return sh;
+}
+function brokerRow(r) {
+  const iso = v => v instanceof Date ? v.toISOString() : String(v || '');
+  const d = r[1] instanceof Date ? Utilities.formatDate(r[1], 'Europe/London', 'yyyy-MM-dd') : String(r[1] || '');
+  const price = Number(r[7]) || 0, cost = Number(r[8]) || 0;
+  return { id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
+    price: price, cost: cost, commission: Math.round((price - cost) * 100) / 100, status: String(r[9] || 'New'), notes: String(r[10] || ''), partnerRef: String(r[11] || ''),
+    photos: String(r[12] || '').split(' ').filter(Boolean), sentAt: iso(r[13]), addedAt: iso(r[14]), updatedAt: iso(r[15]), by: String(r[16] || ''), custRef: String(r[17] || ''), partner: String(r[18] || 'GMT') };
+}
+function brokerList() {
+  return brokerSheet().getDataRange().getValues().slice(1).filter(r => r[0]).map(brokerRow)
+    .sort((a, b) => (b.date + b.addedAt).localeCompare(a.date + a.addedAt));
+}
+function brokerFind(id) {
+  const sh = brokerSheet(), rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) if (String(rows[i][0]) === String(id)) return { sh: sh, n: i + 1, r: rows[i] };
+  return null;
+}
+function brokerSave(d, by) {
+  const it = d.item || {};
+  const date = String(it.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'Choose the date.' };
+  const customer = cleanText(it.customer, 100), email = cleanText(it.email, 120), from = cleanText(it.from, 200), to = cleanText(it.to, 200);
+  if (!customer) return { ok: false, message: 'Write the customer.' };
+  if (email && !validEmail(email)) return { ok: false, message: 'The customer email does not look right.' };
+  if (!from || !to) return { ok: false, message: 'Write where from and where to.' };
+  const price = String(it.price == null ? '' : it.price).trim() === '' ? 0 : priceNum(it.price), cost = String(it.cost == null ? '' : it.cost).trim() === '' ? 0 : priceNum(it.cost);
+  if (price > 100000 || cost > 100000) return { ok: false, message: 'Check the prices.' };
+  const status = BROKER_STATUS.indexOf(String(it.status)) >= 0 ? String(it.status) : 'New';
+  const vals = [safeCell(date), safeCell(customer), safeCell(email), safeCell(cleanText(it.phone, 40)), safeCell(from), safeCell(to), price, cost, status,
+    safeCell(String(it.notes || '').replace(/\r/g, '').trim().slice(0, 1000)), safeCell(cleanText(it.partnerRef, 60))];
+  const now = new Date();
+  if (it.id) {
+    const f = brokerFind(it.id);
+    if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
+    const r = [f.r[0]].concat(vals, [f.r[12] || '', f.r[13] || '', f.r[14] || now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]);
+    f.sh.getRange(f.n, 1, 1, 19).setValues([r]);
+    return { ok: true, item: brokerRow(r) };
+  }
+  const r = [Utilities.getUuid().replace(/-/g, '').slice(0, 10)].concat(vals, ['', '', now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]);
+  brokerSheet().appendRow(r);
+  return { ok: true, item: brokerRow(r) };
+}
+function brokerStatus(d, by) {
+  const f = brokerFind(cleanText(d.id, 20));
+  if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
+  const st = String(d.status || '');
+  if (BROKER_STATUS.indexOf(st) < 0) return { ok: false, message: 'Unknown status.' };
+  f.sh.getRange(f.n, 10).setValue(st);
+  f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), by]]);
+  f.r[9] = st;
+  return { ok: true, item: brokerRow(f.r) };
+}
+function brokerDelete(id) {
+  const f = brokerFind(cleanText(id, 20));
+  if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
+  f.sh.deleteRow(f.n);
+  return { ok: true };
+}
+/* new photos (JPEG, made small in the browser) are kept with the job; the email goes to the customer with them attached */
+function brokerPod(d, by) {
+  const f = brokerFind(cleanText(d.id, 20));
+  if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
+  const job = brokerRow(f.r), pics = Array.isArray(d.photos) ? d.photos.slice(0, 6) : [];
+  const blobs = [], urls = job.photos.slice();
+  const stamp = Utilities.formatDate(new Date(), 'Europe/London', 'yyyyMMdd-HHmm');
+  for (let i = 0; i < pics.length; i++) {
+    const b64 = String(pics[i] || '').replace(/^data:image\/\w+;base64,/, '');
+    if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return { ok: false, message: 'Photo ' + (i + 1) + ' could not be read.' };
+    if (b64.length > 4000000) return { ok: false, message: 'Photo ' + (i + 1) + ' is too big.' };
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', 'Delivery-' + job.date + '-' + stamp + '-' + (urls.length + 1) + '.jpg');
+    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl()); blobs.push(blob); } catch (e) { return { ok: false, message: 'Could not save the photo.' }; }
+  }
+  f.sh.getRange(f.n, 13).setValue(urls.join(' '));
+  f.r[12] = urls.join(' ');
+  if (!d.send) { f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), by]]); return { ok: true, item: brokerRow(f.r) }; }
+  const to = cleanText(d.to || job.email, 120);
+  if (!validEmail(to)) return { ok: false, message: 'Add the customer email first.' };
+  if (!blobs.length && !urls.length) return { ok: false, message: 'Add a photo of the delivery first.' };
+  const first = cleanText(d.name, 60);
+  const note = String(d.note || '').replace(/\r/g, '').trim().slice(0, 1000);
+  const recv = cleanText(d.receivedBy, 80), when = cleanText(d.when, 60);
+  const refTxt = job.custRef ? ' (your ref ' + job.custRef + ')' : '';
+  const rows = [['Collected from', job.from], ['Delivered to', job.to]];
+  if (when) rows.push(['Delivered', when]);
+  if (recv) rows.push(['Received by', recv]);
+  if (job.custRef) rows.push(['Your reference', job.custRef]);
+  const table = '<table style="border-collapse:collapse;margin:12px 0;font-size:15px">' + rows.map(x => '<tr><td style="padding:4px 14px 4px 0;color:#5E6B7C;vertical-align:top">' + esc(x[0]) + '</td><td style="padding:4px 0"><b>' + esc(x[1]) + '</b></td></tr>').join('') + '</table>';
+  const links = !blobs.length ? '<p>Photos: ' + urls.map((u, i) => '<a href="' + esc(u) + '">photo ' + (i + 1) + '</a>').join(', ') + '</p>' : '<p>The proof of delivery photo' + (blobs.length > 1 ? 's are' : ' is') + ' attached to this email.</p>';
+  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0E1726;max-width:560px">' +
+    '<h2 style="margin:0 0 8px">Your delivery is complete</h2>' + (first ? '<p>Hello ' + esc(first) + ',</p>' : '<p>Hello,</p>') +
+    '<p>Your consignment' + esc(refTxt) + ' has been delivered.</p>' + table + (note ? '<p>' + esc(note).replace(/\n/g, '<br>') + '</p>' : '') + links +
+    '<p>Thank you for choosing us. Questions? Reply to this email or call us on ' + esc(PHONE) + '.<br>' + COMPANY + '</p></div>';
+  sendCustomerMail({
+    to: to, subject: 'Delivered: ' + job.from.split(',')[0] + ' to ' + job.to.split(',')[0] + refTxt,
+    htmlBody: html, body: 'Your delivery is complete.\nCollected from: ' + job.from + '\nDelivered to: ' + job.to + (recv ? '\nReceived by: ' + recv : '') + (note ? '\n\n' + note : '') + (blobs.length ? '' : '\nPhotos: ' + urls.join(' ')),
+    name: COMPANY, replyTo: OWNER_EMAIL, bcc: d.copy ? OWNER_EMAIL : '', attachments: blobs
+  });
+  const now = new Date();
+  const st = ['New', 'Sent to GMT', 'Collected'].indexOf(job.status) >= 0 ? 'Delivered' : job.status;
+  f.sh.getRange(f.n, 10).setValue(st); f.sh.getRange(f.n, 14, 1, 4).setValues([[now, f.r[14] || now, now, by]]);
+  f.r[9] = st; f.r[13] = now;
+  if (!job.email) { f.sh.getRange(f.n, 4).setValue(safeCell(to)); f.r[3] = to; }
+  return { ok: true, item: brokerRow(f.r), sentTo: to };
 }
 
 /* ===================== spending: fuel, ULEZ, charges, parking, repairs... (admin panel "Spending" tab) =====================
