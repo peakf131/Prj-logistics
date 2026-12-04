@@ -3582,6 +3582,20 @@ function handlePartner(d) {
   }
   if (!checkPartnerToken(d.key)) return { ok: false, login: true, message: 'Please log in again.' };
   if (d.action === 'partner_jobs') return { ok: true, items: brokerList().filter(j => j.billing === 'gmt').map(partnerRow) };
+  if (d.action === 'partner_paid_many') {   // one bank transfer for several jobs: mark them all paid to PRJ on one date
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || '')) ? String(d.date) : Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd');
+    const ids = (Array.isArray(d.ids) ? d.ids : []).map(x => cleanText(x, 20)).filter(Boolean).slice(0, 300), done = [];
+    let total = 0;
+    ids.forEach(id => {
+      const f = brokerFind(id); if (!f) return;
+      const j = brokerRow(f.r); if (j.billing !== 'gmt' || j.paidUs) return;
+      f.sh.getRange(f.n, 29).setValue(day); f.sh.getRange(f.n, 31).setValue(new Date()); f.r[28] = day;
+      total += j.invoiceGmtGross; done.push(partnerRow(brokerRow(f.r)));
+    });
+    if (!done.length) return { ok: false, message: 'Nothing to mark.' };
+    try { notifyPhones('💷 GMT says they paid us ' + priceText(Math.round(total * 100) / 100) + '\nfor ' + done.length + ' job' + (done.length > 1 ? 's' : '') + ' on ' + day + '. Check the bank.'); } catch (e) {}
+    return { ok: true, items: done };
+  }
   if (d.action === 'partner_save') {
     const f = brokerFind(cleanText(d.id, 20));
     if (!f) return { ok: false, message: 'Job not found. Refresh the list.' };
