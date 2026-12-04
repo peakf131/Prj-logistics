@@ -78,7 +78,7 @@ button{font:inherit;cursor:pointer}
     <h1>Shared jobs</h1><p class="sub" style="font-weight:600">PRJ Logistics Ltd × GMT · Trident Professional Services Ltd</p>
     <p class="sub">Write what you paid the CX driver and what you invoiced the customer. The split updates for both of us straight away.</p>
     <div class="bar"><button class="btn o" id="pv" type="button">‹</button><b id="mt"></b><button class="btn o" id="nx" type="button">›</button>
-      <select id="flt"><option value="all">All jobs this month</option><option value="todo">Still to fill in (any month)</option><option value="owed">Not paid to PRJ yet (any month)</option></select>
+      <select id="flt"><option value="all">All jobs this month</option><option value="todo">Still to fill in (any month)</option></select>
       <button class="btn o" id="rf" type="button">Refresh</button></div>
     <div class="how" id="how"></div>
     <div class="tiles" id="tiles"></div>
@@ -126,50 +126,25 @@ async function addPhotos(j,files){const list=[...files].filter(f=>/^image\//.tes
     items=items.map(x=>x.id===j.id?d.item:x);toast('📷 Photo saved. PRJ will send it to the customer.');render()}catch(e){toast('Could not upload. Try again.',true)}}
 document.addEventListener('paste',e=>{if(!open)return;const j=items.find(x=>x.id===open);const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(j&&fs.length){e.preventDefault();addPhotos(j,fs)}});
 function todayBtn(i){const b=el('button','btn o','Today');b.type='button';b.style.cssText='padding:4px 10px;margin-top:6px;font-size:.85rem';b.onclick=()=>{i.value=today()};return b}
-/* one statement for everything GMT still owes PRJ: print it or mark it all paid after one bank transfer */
-function statement(owed){
-  const box=el('div','card');box.style.cssText='border:2px solid #E0A100;background:#FFFBEF';
-  const tot=owed.reduce((t,j)=>t+j.prjGross,0);
-  box.appendChild(el('b','','💷 To pay PRJ: '+gbp(tot)+' for '+owed.length+' job'+(owed.length>1?'s':'')));
-  box.appendChild(el('div','sub','Pay it in one bank transfer, then press “Mark all paid”. Jobs still waiting for the CX driver cost are not included.'));
-  const ac=el('div','acts');
-  const pr=el('button','btn o','🖨 Statement');pr.type='button';pr.onclick=()=>printStatement(owed,tot);
-  const pd=el('button','btn g','✔ Mark all paid today');pd.type='button';
-  pd.onclick=async()=>{if(!confirm('Mark '+owed.length+' job'+(owed.length>1?'s':'')+' ('+gbp(tot)+') as paid to PRJ today?'))return;pd.disabled=true;
-    try{const d=await api({action:'partner_paid_many',ids:owed.map(j=>j.id),date:today()});if(!d.ok){if(d.login){logout(d.message);return}toast(d.message||'Not saved',true);pd.disabled=false;return}
-      const m={};d.items.forEach(x=>{m[x.id]=x});items=items.map(x=>m[x.id]||x);toast('Thank you. PRJ can see the payment now.');render()}catch(e){toast('Could not connect',true);pd.disabled=false}};
-  ac.append(pr,pd);box.appendChild(ac);return box}
-function printStatement(owed,tot){
-  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const rows=owed.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(j=>'<tr><td>'+esc(dayText(j.date))+'</td><td>'+esc(j.customer)+(j.custRef?' (ref '+esc(j.custRef)+')':'')+'<br><small>'+esc(j.from)+' → '+esc(j.to)+'</small></td><td>'+esc(j.gmtInvNo||'')+'</td><td class=n>'+gbp(j.base)+'</td><td class=n>'+gbp(j.cost)+'</td><td class=n>'+gbp(j.left)+'</td><td class=n><b>'+gbp(j.prjGross)+'</b></td></tr>').join('');
-  const w=window.open('','_blank');if(!w){toast('Allow pop-ups to print the statement.',true);return}
-  w.document.write('<!doctype html><title>Statement PRJ Logistics Ltd - Trident Professional Services Ltd</title><style>body{font:14px Arial,sans-serif;margin:30px;color:#0E1726}h1{font-size:20px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:16px}td,th{border-bottom:1px solid #ccc;padding:7px 6px;text-align:left;vertical-align:top}.n{text-align:right;white-space:nowrap}small{color:#5E6B7C}tfoot td{font-weight:bold;font-size:16px;border:0}</style>'+
-    '<h1>Statement: shared jobs</h1><div>PRJ Logistics Ltd × GMT (Trident Professional Services Ltd) · '+esc(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}))+'</div>'+
-    '<table><thead><tr><th>Date</th><th>Job</th><th>Your invoice</th><th class=n>Invoice net</th><th class=n>CX driver</th><th class=n>Left</th><th class=n>To PRJ</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan=6 class=n>Total to pay PRJ</td><td class=n>'+gbp(tot)+'</td></tr></tfoot></table>');
-  w.document.close();setTimeout(()=>w.print(),300)}
-/* the split: (your invoice to the customer without VAT − CX driver) shared; PRJ adds VAT on its invoice when it charges VAT */
-function split(j,cost,net){const base=net>0?net:j.price,left=r2(base-cost),prj=r2(left*j.share/100),vr=j.prjNet>0?j.prjVat/j.prjNet:(j.prjVat?0.2:0);return{base,left,prj,gmt:r2(left-prj),prjVat:r2(prj*vr),prjGross:r2(prj+prj*vr)}}
+function split(j,cost,net){const base=net>0?net:j.price;return{base,left:r2(base-cost)}}
 function render(){
   $('mt').textContent=monthText(month);
   const f=$('flt').value,inM=items.filter(j=>j.date.slice(0,7)===month&&j.status!=='Cancelled');
-  const sh=items.length?items[0].share:50;
-  $('how').textContent='How it works: write what the CX driver cost and add the delivery photo (everything else is filled in and VAT is worked out for you). Your invoice to the customer (without VAT) − the CX driver = what is left. GMT keeps '+(100-sh)+'%, PRJ gets '+sh+'% and invoices Trident Professional Services Ltd for it.';
+  $('how').textContent='How it works: write what you paid the CX driver and what you invoiced the customer (VAT is worked out for you), and add the delivery photo. Invoice to the customer (without VAT) − CX driver = left to split.';
   const S=k=>inM.reduce((t,j)=>t+(j[k]||0),0),tl=$('tiles');tl.textContent='';
   const tile=(t,v,c)=>{const b=el('div','tile');b.appendChild(el('span','',t));const x=el('b','',v);if(c)x.style.color=c;b.appendChild(x);tl.appendChild(b)};
-  tile('Jobs',String(inM.length));tile('Invoiced to customers (net)',gbp(S('base')));tile('CX drivers',gbp(S('cost')));tile('Left to split',gbp(S('left')));tile('GMT share',gbp(S('gmtShare')),'#1F6FEB');tile('PRJ share',gbp(S('prjGross')),'#2F6B0F');
-  const owed=items.filter(j=>j.status!=='Cancelled'&&!j.paidUs&&j.costByGmt);tile('Still to pay PRJ (all)',gbp(owed.reduce((t,j)=>t+j.prjGross,0)),owed.length?'#B26B00':'');
+  tile('Jobs',String(inM.length));tile('Invoiced to customers (net)',gbp(S('base')));tile('CX drivers',gbp(S('cost')));tile('Left to split',gbp(S('left')),'#2F6B0F');
   const list=$('list');list.textContent='';
   const todo=items.filter(j=>j.status!=='Cancelled'&&!j.costByGmt);
   if(todo.length&&f!=='todo'){const tb=el('div','card');tb.style.cssText='border:2px solid #1F6FEB;background:#F1F6FF;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between';tb.appendChild(el('b','','✏️ '+todo.length+' job'+(todo.length>1?'s need':' needs')+' the CX driver cost'));const bb=el('button','btn g','Show them');bb.type='button';bb.onclick=()=>{$('flt').value='todo';render()};tb.appendChild(bb);list.appendChild(tb)}
-  if(owed.length&&f!=='todo')list.appendChild(statement(owed));
-  const rows=f==='owed'?owed:f==='todo'?todo:inM;
+  const rows=f==='todo'?todo:inM;
   if(!rows.length){list.appendChild(el('div','card sub',f==='todo'?'Everything is filled in. Thank you!':'No shared jobs here.'));return}
   rows.forEach(j=>list.appendChild(card(j)))}
 function card(j){
-  const c=el('div','card job'+(j.paidUs?' done':missing(j)?' todo':''));
+  const c=el('div','card job'+(missing(j)?' todo':' done'));
   const top=el('div','jt'),t=el('div');
   const h=el('b','',j.customer+(j.custRef?' · ref '+j.custRef:''));t.appendChild(h);
-  if(j.paidUs)h.appendChild(el('span','pill ok','PRJ paid'));else if(missing(j))h.appendChild(el('span','pill','to fill in'));
+  h.appendChild(missing(j)?el('span','pill','to fill in'):el('span','pill ok','done'));
   t.appendChild(el('div','',j.from+'  →  '+j.to));
   t.appendChild(el('div','sub',dayText(j.date)+' · agreed price '+gbp(j.price)+' + VAT'+(j.partnerRef?' · GMT ref '+j.partnerRef:'')+' · '+j.status));
   if(j.notes){const n=el('div','sub',j.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
@@ -182,7 +157,7 @@ function card(j){
   c.appendChild(top);
   const s0=split(j,j.cost,j.gmtInvNet);
   if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
-  const sum=el('div','sub','CX driver '+gbp(j.cost)+' · left '+gbp(s0.left)+' · GMT '+gbp(s0.gmt)+' · PRJ '+gbp(s0.prjGross)+(j.gmtInvNo?' · your invoice '+j.gmtInvNo:''));sum.style.marginTop='6px';c.appendChild(sum);
+  const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+' + VAT'+(j.gmtInvNo?' ('+j.gmtInvNo+')':'')+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left));sum.style.marginTop='6px';c.appendChild(sum);
   if(open!==j.id)return c;
   const g=el('div','grid');g.style.marginTop='8px';
   const fld=(lab,node,cls)=>{const w=el('div',cls||'');const l=el('label','',lab);w.append(l,node);g.appendChild(w);return node};
@@ -192,17 +167,14 @@ function card(j){
   const iNet=fld('Invoice to customer £ (net)',inp(j.gmtInvNet||j.price,String(j.price),'decimal'));
   const iVat=fld('VAT £ (20%, automatic)',inp(j.gmtInvVat||r2((j.gmtInvNet||j.price)*.2),'','decimal'));if(j.gmtInvVat&&Math.abs(j.gmtInvVat-r2((j.gmtInvNet||j.price)*.2))>0.005)iVat.dataset.t='1';
   const iSt=el('select');['Sent to GMT','Collected','Delivered'].forEach(s=>iSt.appendChild(new Option(s,s)));if(['Sent to GMT','Collected','Delivered'].includes(j.status))iSt.value=j.status;else{iSt.appendChild(new Option(j.status,j.status));iSt.value=j.status;iSt.disabled=true}fld('Job status',iSt);
-  const iCp=el('input');iCp.type='date';iCp.value=j.custPaid;fld('Customer paid you on',iCp).parentNode.appendChild(todayBtn(iCp));
-  const iPu=el('input');iPu.type='date';iPu.value=j.paidUs;fld('You paid PRJ on',iPu).parentNode.appendChild(todayBtn(iPu));
-  const blank=el('div');g.appendChild(blank);
   const iN=el('textarea');iN.rows=2;iN.maxLength=800;iN.placeholder='e.g. driver name / CX booking no., anything PRJ should know';iN.value=j.gmtNote;fld('Note for PRJ',iN,'w4');
   c.appendChild(g);
   const calc=el('div','calc');c.appendChild(calc);
   const upd=()=>{const cost=iC.value.trim()?num(iC.value):j.cost,net=iNet.value.trim()?num(iNet.value):0,s=split(j,cost,net);
     if(!iVat.dataset.t)iVat.value=r2((net||j.price)*.2).toFixed(2);
     calc.textContent='';const ln=(x,cl)=>{const d=el('div',cl||'',x);calc.appendChild(d);return d};
-    const vv=num(iVat.value);ln('Invoice to customer: '+gbp(s.base)+' + VAT '+gbp(vv)+' = '+gbp(s.base+vv));ln('CX driver: '+gbp(cost));ln('Left to split: '+gbp(s.left));
-    ln('GMT keeps '+(100-j.share)+'%: '+gbp(s.gmt));const b=ln('PRJ '+j.share+'%: '+gbp(s.prj)+(s.prjVat?' + VAT '+gbp(s.prjVat)+' = '+gbp(s.prjGross):'')+' (PRJ invoices Trident Professional Services Ltd)');b.style.fontWeight='700';
+    const vv=num(iVat.value);ln('Invoice to customer: '+gbp(s.base)+' + VAT '+gbp(vv)+' = '+gbp(s.base+vv));ln('CX driver: '+gbp(cost));const b=ln('Left to split: '+gbp(s.left));b.style.fontWeight='700';
+
     if(net>0&&Math.abs(net-j.price)>0.005)ln('Your invoice ('+gbp(net)+') is different from the agreed price ('+gbp(j.price)+'). The split uses your invoice.','warn');
     if(s.left<0)ln('The driver cost is more than the invoice. Please check.','warn')};
   iVat.oninput=()=>{iVat.dataset.t='1';upd()};[iC,iNet].forEach(i=>i.oninput=upd);upd();
@@ -212,7 +184,7 @@ function card(j){
   if(j.gmtUpdatedAt)ac.appendChild(el('span','sub','Last saved '+new Date(j.gmtUpdatedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
   c.appendChild(ac);
   sv.onclick=async()=>{er.textContent='';if(!iC.value.trim()){er.textContent='Write what the CX driver cost.';iC.focus();return}
-    sv.disabled=true;try{const d=await api({action:'partner_save',id:j.id,item:{cost:iC.value.trim(),invNo:iNo.value.trim(),invNet:iNet.value.trim(),invVat:iVat.value.trim(),custPaid:iCp.value,paidUs:iPu.value,note:iN.value.trim(),status:iSt.disabled?'':iSt.value}});
+    sv.disabled=true;try{const d=await api({action:'partner_save',id:j.id,item:{cost:iC.value.trim(),invNo:iNo.value.trim(),invNet:iNet.value.trim(),invVat:iVat.value.trim(),note:iN.value.trim(),status:iSt.disabled?'':iSt.value}});
       if(!d.ok){if(d.login){logout(d.message);return}er.textContent=d.message||'Not saved';sv.disabled=false;return}
       items=items.map(x=>x.id===j.id?d.item:x);open=null;toast('Saved. PRJ can see it now.');render()}catch(e){er.textContent='Could not connect. Try again.';sv.disabled=false}};
   return c}
