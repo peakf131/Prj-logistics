@@ -3573,7 +3573,7 @@ function handlePartner(d) {
     const cache = CacheService.getScriptCache(), fails = Number(cache.get('lf_partner') || 0);
     if (fails >= 10) return { ok: false, message: 'Too many wrong attempts. Try again in 10 minutes.' };
     const stored = props().getProperty('pw_partner_' + PARTNER), user = String(d.username || '').trim().toLowerCase();
-    if (stored && user === PARTNER && String(d.password || '')) {
+    if (stored && (user === PARTNER || user === 'trident') && String(d.password || '')) {
       const salt = stored.split(':')[0];
       if (hashPassword(salt, String(d.password)) === stored.slice(salt.length + 1)) { cache.remove('lf_partner'); return { ok: true, token: makePartnerToken() }; }
     }
