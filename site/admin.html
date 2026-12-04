@@ -1413,7 +1413,7 @@ function diaInvoiceList(){const box=el('div','obox');box.appendChild(el('h3','',
     box.appendChild(r)});
   return box}
 /* ---------- 🤝 GMT jobs: customers email us from → to, we pass the job to GMT and keep a commission; photo of the delivery goes to the customer ---------- */
-let bkOld=false,bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
+let bkCopy=null,bkOld=false,bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
 const BK_COL={'New':'#6B7A90','Sent to GMT':'#1F6FEB','Collected':'#B26B00','Delivered':'#2F6B0F','Invoiced':'#7A3FB0','Paid':'#0E7C66','Cancelled':'#B42318'};
 async function loadBroker(){try{const a=await api({action:'admin_broker'});bkOld=!a.ok&&/unknown action/i.test(a.message||'');bkItems=a.ok?a.items:[];bkKnown=a.known||[];if(a.statuses)bkStatuses=a.statuses;if(!a.ok&&!bkOld)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
 /* a photo from the phone camera, a file or the clipboard -> small JPEG (long side 1600 px) */
@@ -1477,9 +1477,10 @@ function bkForm(ed){
   const iE=inp(ed&&ed.email,'for the delivery photo',120);iE.type='email';fld('Customer email',iE);
   const iP=inp(ed&&ed.phone,'optional',40);iP.type='tel';fld('Phone',iP);
   const iR=inp(ed&&ed.custRef,'their PO / order no. (optional)',60);fld('Customer ref',iR);
-  g.appendChild(kInfo);
-  const iF=inp(ed&&ed.from,'collection address / postcode',200);fld('From',iF,true);
-  const iT=inp(ed&&ed.to,'delivery address / postcode',200);fld('To',iT,true);
+  g.appendChild(kInfo);const rtBox=el('div');rtBox.style.cssText='grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px';g.appendChild(rtBox);
+  {let dl=$('bkAddr');if(!dl){dl=el('datalist');dl.id='bkAddr';document.body.appendChild(dl)}dl.textContent='';const seen=new Set();bkKnown.forEach(k=>[k.from,k.to].concat((k.routes||[]).flatMap(r=>[r.from,r.to])).forEach(a=>{if(a&&!seen.has(a.toLowerCase())){seen.add(a.toLowerCase());dl.appendChild(new Option(a))}}))}
+  const iF=inp(ed&&ed.from,'collection address / postcode',200);iF.setAttribute('list','bkAddr');fld('From',iF,true);
+  const iT=inp(ed&&ed.to,'delivery address / postcode',200);iT.setAttribute('list','bkAddr');fld('To',iT,true);
   let lv={};try{lv=JSON.parse(localStorage.getItem('prj_bk_vat')||'{}')}catch(e){}
   const iB=el('select');iB.appendChild(new Option('GMT invoices the customer, we invoice GMT our share','gmt'));iB.appendChild(new Option('We invoice the customer, GMT invoices us','us'));iB.value=ed?ed.billing:(lv.bill||'gmt');fld('Who invoices the customer',iB,true);
   const iSh=inp(ed&&ed.billing==='gmt'?String(ed.share):(lv.share||'50'),'50');iSh.inputMode='decimal';
@@ -1510,7 +1511,11 @@ function bkForm(ed){
     const b=el('b','','Our commission: '+gbp(k.comm)+(k.pg>0?' ('+Math.round(k.comm/k.pg*100)+'% of what the customer pays)':''));b.style.color=k.comm<0?'#B42318':'#2F6B0F';cm.appendChild(b)};
   [iPr,iCo,iFr,iSh].forEach(i=>i.oninput=upd);iV.onchange=upd;iB.onchange=upd;iGv.onchange=upd;upd();
   const SRC={GMT:'GMT jobs',Client:'regular client',Company:'saved company',Booking:'earlier bookings'};
-  const showInfo=k=>{kInfo.textContent=k?'✓ Already in the system ('+k.src.map(x=>SRC[x]||x).join(', ')+')'+(k.jobs?' · '+k.jobs+' job'+(k.jobs>1?'s':'')+' before':'')+(k.last&&k.last.price?' · last GMT job '+gbp(k.last.price)+' / GMT '+gbp(k.last.cost):''):''};
+  const useRoute=r=>{iF.value=r.from;iT.value=r.to;if(r.price&&!ed)iPr.value=r.price;if(r.cost&&!ed)iCo.value=r.cost;if(!iN.value&&r.notes)iN.value=r.notes;upd();toast('Route filled: '+r.from.split(',')[0]+' → '+r.to.split(',')[0]);iR.focus()};
+  const showRoutes=k=>{rtBox.textContent='';const rs=(k&&k.routes||[]).slice().sort((a,b)=>b.n-a.n);if(!rs.length)return;
+    rtBox.appendChild(el('span','sub','Same delivery again?'));
+    rs.forEach(r=>{const b=el('button','btn o','↻ '+r.from.split(',')[0]+' → '+r.to.split(',')[0]+(r.n>1?' · '+r.n+'×':'')+(r.price?' · '+gbp(r.price):''));b.type='button';b.style.cssText='padding:5px 10px;font-size:.9rem';b.title=r.from+' → '+r.to;b.onclick=()=>useRoute(r);rtBox.appendChild(b)})};
+  const showInfo=k=>{showRoutes(k);kInfo.textContent=k?'✓ Already in the system ('+k.src.map(x=>SRC[x]||x).join(', ')+')'+(k.jobs?' · '+k.jobs+' job'+(k.jobs>1?'s':'')+' before':'')+(k.last&&k.last.price?' · last GMT job '+gbp(k.last.price)+' / GMT '+gbp(k.last.cost):''):''};
   const findK=()=>{const e=iE.value.trim().toLowerCase(),c=iC.value.trim().toLowerCase();return bkKnown.find(k=>e&&k.email===e)||bkKnown.find(k=>c&&k.company.toLowerCase()===c)||null};
   const pick=k=>{iC.value=k.company||iC.value;if(k.email)iE.value=k.email;if(k.phone&&!iP.value)iP.value=k.phone;if(k.from&&!iF.value)iF.value=k.from;
     if(k.last&&!ed){iV.value=k.last.vat||iV.value;if(k.last.billing)iB.value=k.last.billing;if(k.last.billing==='gmt'&&k.last.share)iSh.value=k.last.share;if(k.last.cost)iCo.value=k.last.cost;iGv.checked=!!k.last.costVatOn;if(k.last.flatRate)iFr.value=k.last.flatRate;upd()}
@@ -1526,8 +1531,10 @@ function bkForm(ed){
   iC.oninput=()=>{list();showInfo(findK())};iC.onfocus=list;iC.onblur=()=>setTimeout(()=>{sug.style.display='none'},150);
   iC.onkeydown=e=>{if(e.key==='Escape')sug.style.display='none';if(e.key==='Enter'&&sug.style.display!=='none'&&sug.firstChild){e.preventDefault();sug.firstChild.onmousedown(e)}};
   iE.addEventListener('change',()=>{const k=findK();showInfo(k);if(k&&!iC.value)iC.value=k.company;if(k&&k.phone&&!iP.value)iP.value=k.phone});
-  showInfo(findK());
   const iN=el('textarea');iN.rows=2;iN.maxLength=1000;iN.placeholder='what, size, weight, contact on site, times…';iN.value=ed?ed.notes:'';fld('Notes',iN,true);
+  if(!ed&&bkCopy){const c=bkCopy;bkCopy=null;iC.value=c.customer;iE.value=c.email;iP.value=c.phone;iF.value=c.from;iT.value=c.to;iPr.value=c.price||'';iCo.value=c.cost||'';iN.value=c.notes||'';
+    iB.value=c.billing;if(c.billing==='gmt')iSh.value=c.share;iV.value=c.vat;if(c.flatRate)iFr.value=c.flatRate;iGv.checked=!!c.costVatOn;box.firstChild.textContent='🔁 Repeat job for '+c.customer;upd()}
+  showInfo(findK());
   box.appendChild(g);
   const er=el('div','err');box.appendChild(er);
   const ac=el('div','acts');const sv=el('button','btn g',ed?'Save changes':'Add job');const cn=el('button','btn o','Cancel');cn.onclick=()=>{bkEdit=null;renderBroker()};ac.append(sv,cn);box.appendChild(ac);
@@ -1556,6 +1563,7 @@ function bkCard(x){
   const btn=(l,cl,f)=>{const b=el('button','btn '+cl,l);b.style.padding='6px 12px';b.onclick=f;ac.appendChild(b);return b};
   btn('📋 Copy for GMT','o',async()=>{try{await navigator.clipboard.writeText(bkGmtText(x));toast('Copied. Paste it into your message to GMT.')}catch(e){prompt('Copy this for GMT:',bkGmtText(x))}});
   btn(bkOpen===x.id?'📷 Hide photo':'📷 Delivery photo','g',()=>{bkOpen=bkOpen===x.id?null:x.id;renderBroker()});
+  btn('🔁 Repeat','o',()=>{bkCopy=x;bkEdit='new';renderBroker();window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>{const f=document.querySelector('input[placeholder="their PO / order no. (optional)"]');if(f)f.focus()},100)});
   btn('✏️ Edit','o',()=>{bkEdit=x.id;renderBroker();window.scrollTo({top:0,behavior:'smooth'})});
   btn('🗑','r',async()=>{if(!confirm('Delete the job for '+x.customer+' ('+diaDayLabel(x.date)+')?'))return;const d=await api({action:'admin_broker_delete',id:x.id});if(!d.ok){toast(d.message||'Not deleted',true);return}bkItems=bkItems.filter(y=>y.id!==x.id);toast('Deleted.');renderBroker()});
   c.appendChild(ac);

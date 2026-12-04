@@ -3510,10 +3510,16 @@ function brokerKnown(items) {
     const x = by[k] || (by[k] = { company: '', contact: '', email: email, phone: '', from: '', to: '', jobs: 0, src: [] });
     ['company', 'contact', 'phone', 'from', 'to'].forEach(f => { if (!x[f] && o[f]) x[f] = String(o[f]).trim(); });
     if (o.last && !x.last) x.last = o.last;
+    if (o.from && o.to && o.route) {   // the same customer, the same from -> to: remembered as a route to repeat in one click
+      x.routes = x.routes || [];
+      const rk = low(o.from) + '|' + low(o.to), rt = x.routes.find(z => z.k === rk);
+      if (rt) rt.n++; else if (x.routes.length < 12) x.routes.push(Object.assign({ k: rk, from: String(o.from).trim(), to: String(o.to).trim(), n: 1 }, o.route));
+    }
     if (o.job) x.jobs++;
     if (x.src.indexOf(src) < 0) x.src.push(src);
   };
   (items || []).forEach(j => add({ company: j.customer, email: j.email, phone: j.phone, from: j.from, to: j.to, job: 1,
+    route: { price: j.price, cost: j.cost, custRef: j.custRef, notes: j.notes, date: j.date },
     last: { price: j.price, cost: j.cost, vat: j.vat, costVatOn: j.costVatOn, flatRate: j.flatRate, billing: j.billing, share: j.share, date: j.date } }, 'GMT'));
   try { allClients().filter(c => !c.demo).forEach(c => add({ company: c.company || c.name, contact: c.name, email: c.email, phone: c.phone }, 'Client')); } catch (e) {}
   try { allCompanies().forEach(c => add({ company: c.company, contact: c.name, email: c.email, from: c.from }, 'Company')); } catch (e) {}
