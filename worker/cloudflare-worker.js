@@ -3770,14 +3770,14 @@ function diaryInvoiceStatus(d) {
 }
 
 /* ===================== brokered jobs (passed to GMT, we keep a commission): admin panel "GMT jobs" tab =====================
-   Sheet "Broker": ID | Date | Customer | Email | Phone | From | To | Price | GMT cost | Status | Notes | GMT ref | Photos | Sent | Added | Updated | By | Customer ref | Partner | VAT (none/standard/flat) | GMT VAT (yes/no) | Flat rate %
+   Sheet "Broker": ID | Date | Customer | Email | Phone | From | To | Price | GMT cost | Status | Notes | GMT ref | Photos | Sent | Added | Updated | By | Customer ref | Partner | VAT (none/standard/flat) | GMT VAT (yes/no) | Flat rate % | Billing (us = we invoice the customer, gmt = GMT invoices the customer and we invoice GMT the difference)
    Prices are typed without VAT. Commission: no VAT = price - GMT with VAT; standard = net - net (GMT VAT reclaimed);
    flat rate = price with VAT - flat % of it to HMRC - GMT with VAT (not reclaimed). */
 const BROKER_STATUS = ['New', 'Sent to GMT', 'Collected', 'Delivered', 'Invoiced', 'Paid', 'Cancelled'];
 function brokerSheet() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName('Broker');
-  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %']); }
+  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %', 'Billing']); }
   return sh;
 }
 function brokerRow(r) {
@@ -3785,10 +3785,19 @@ function brokerRow(r) {
   const d = r[1] instanceof Date ? Utilities.formatDate(r[1], 'Europe/London', 'yyyy-MM-dd') : String(r[1] || '');
   const price = Number(r[7]) || 0, cost = Number(r[8]) || 0, r2 = n => Math.round(n * 100) / 100;
   const vat = ['none', 'standard', 'flat'].indexOf(String(r[19])) >= 0 ? String(r[19]) : 'none', costVatOn = String(r[20]) === 'yes', flat = Number(r[21]) || 0;
-  const pv = vat === 'none' ? 0 : r2(price * 0.2), cv = costVatOn ? r2(cost * 0.2) : 0, pg = r2(price + pv), cg = r2(cost + cv);
-  const hmrc = vat === 'standard' ? r2(pv - cv) : vat === 'flat' ? r2(pg * flat / 100) : 0;
-  const comm = vat === 'standard' ? r2(price - cost) : vat === 'flat' ? r2(pg - hmrc - cg) : r2(price - cg);
-  return { vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
+  const billing = String(r[22]) === 'gmt' ? 'gmt' : 'us';
+  let pv, cv, pg, cg, hmrc, comm, inv = 0, invVat = 0;
+  if (billing === 'gmt') {   // GMT invoices our customer (price + VAT), keeps its cost, we invoice GMT the difference
+    pv = r2(price * 0.2); pg = r2(price + pv); cv = 0; cg = cost;
+    inv = r2(price - cost); invVat = vat === 'none' ? 0 : r2(inv * 0.2);
+    hmrc = vat === 'standard' ? invVat : vat === 'flat' ? r2((inv + invVat) * flat / 100) : 0;
+    comm = vat === 'flat' ? r2(inv + invVat - hmrc) : inv;
+  } else {
+    pv = vat === 'none' ? 0 : r2(price * 0.2); cv = costVatOn ? r2(cost * 0.2) : 0; pg = r2(price + pv); cg = r2(cost + cv);
+    hmrc = vat === 'standard' ? r2(pv - cv) : vat === 'flat' ? r2(pg * flat / 100) : 0;
+    comm = vat === 'standard' ? r2(price - cost) : vat === 'flat' ? r2(pg - hmrc - cg) : r2(price - cg);
+  }
+  return { billing: billing, invoiceGmt: inv, invoiceGmtVat: invVat, invoiceGmtGross: r2(inv + invVat), vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
     price: price, cost: cost, commission: comm, status: String(r[9] || 'New'), notes: String(r[10] || ''), partnerRef: String(r[11] || ''),
     photos: String(r[12] || '').split(' ').filter(Boolean), sentAt: iso(r[13]), addedAt: iso(r[14]), updatedAt: iso(r[15]), by: String(r[16] || ''), custRef: String(r[17] || ''), partner: String(r[18] || 'GMT') };
 }
@@ -3810,7 +3819,7 @@ function brokerKnown(items) {
     if (x.src.indexOf(src) < 0) x.src.push(src);
   };
   (items || []).forEach(j => add({ company: j.customer, email: j.email, phone: j.phone, from: j.from, to: j.to, job: 1,
-    last: { price: j.price, cost: j.cost, vat: j.vat, costVatOn: j.costVatOn, flatRate: j.flatRate, date: j.date } }, 'GMT'));
+    last: { price: j.price, cost: j.cost, vat: j.vat, costVatOn: j.costVatOn, flatRate: j.flatRate, billing: j.billing, date: j.date } }, 'GMT'));
   try { allClients().filter(c => !c.demo).forEach(c => add({ company: c.company || c.name, contact: c.name, email: c.email, phone: c.phone }, 'Client')); } catch (e) {}
   try { allCompanies().forEach(c => add({ company: c.company, contact: c.name, email: c.email, from: c.from }, 'Company')); } catch (e) {}
   try {
@@ -3843,13 +3852,13 @@ function brokerSave(d, by) {
   const vat = ['none', 'standard', 'flat'].indexOf(String(it.vat)) >= 0 ? String(it.vat) : 'none';
   const flat = vat === 'flat' ? priceNum(it.flatRate) : 0;
   if (vat === 'flat' && !(flat > 0 && flat < 30)) return { ok: false, message: 'Write the flat rate %, e.g. 16.5' };
-  const vatVals = [vat, it.costVatOn ? 'yes' : 'no', flat];
+  const vatVals = [vat, it.costVatOn ? 'yes' : 'no', flat, it.billing === 'gmt' ? 'gmt' : 'us'];
   const now = new Date();
   if (it.id) {
     const f = brokerFind(it.id);
     if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
     const r = [f.r[0]].concat(vals, [f.r[12] || '', f.r[13] || '', f.r[14] || now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals);
-    f.sh.getRange(f.n, 1, 1, 22).setValues([r]);
+    f.sh.getRange(f.n, 1, 1, 23).setValues([r]);
     return { ok: true, item: brokerRow(r) };
   }
   const r = [Utilities.getUuid().replace(/-/g, '').slice(0, 10)].concat(vals, ['', '', now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals);
