@@ -110,6 +110,21 @@ const shift=n=>{const [y,m]=month.split('-').map(Number);const x=new Date(y,m-1+
 $('pv').onclick=()=>shift(-1);$('nx').onclick=()=>shift(1);$('flt').onchange=()=>render();
 const missing=j=>!j.costByGmt;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* delivery photo: made small, with the PRJ strip under it (logo, website, ref, date), then saved with the job */
+function brandStrip(x,w,h,band,label){
+  const logo=document.querySelector('header img'),pad=Math.round(band*0.16),y=h;
+  x.fillStyle='#040C18';x.fillRect(0,y,w,band);x.fillStyle='#77B72B';x.fillRect(0,y,w,Math.max(3,Math.round(band*0.05)));
+  if(logo&&logo.complete&&logo.naturalWidth){const lh=band-pad*2;x.drawImage(logo,pad,y+pad+Math.round(band*0.03),Math.round(lh*logo.naturalWidth/logo.naturalHeight),lh)}
+  const now=new Date(),when=now.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+' '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const fs=Math.round(band*0.25);x.textAlign='right';x.fillStyle='#fff';x.font='700 '+fs+'px Arial, sans-serif';x.fillText('prjlogistics.co.uk',w-pad,y+band*0.45);
+  x.fillStyle='rgba(255,255,255,.85)';x.font='500 '+Math.round(fs*0.85)+'px Arial, sans-serif';x.fillText([label,when].filter(Boolean).join('  ·  '),w-pad,y+band*0.8)}
+function shrink(file,label){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),W=Math.round(im.width*s),H=Math.round(im.height*s),band=Math.max(64,Math.round(Math.min(W,H)*0.12)),c=document.createElement('canvas');c.width=W;c.height=H+band;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);try{brandStrip(x,W,H,band,label)}catch(e){}URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.82).split(',')[1])};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('read'))};im.src=u})}
+async function addPhotos(j,files){const list=[...files].filter(f=>/^image\//.test(f.type)).slice(0,6);if(!list.length){toast('That is not a picture.',true);return}
+  toast('Uploading '+list.length+' photo'+(list.length>1?'s':'')+'…');
+  try{const pics=[];for(const f of list)pics.push(await shrink(f,j.custRef?'Ref '+j.custRef:j.customer));
+    const d=await api({action:'partner_photo',id:j.id,photos:pics});if(!d.ok){if(d.login){logout(d.message);return}toast(d.message||'Not saved',true);return}
+    items=items.map(x=>x.id===j.id?d.item:x);toast('📷 Photo saved. PRJ will send it to the customer.');render()}catch(e){toast('Could not upload. Try again.',true)}}
+document.addEventListener('paste',e=>{if(!open)return;const j=items.find(x=>x.id===open);const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(j&&fs.length){e.preventDefault();addPhotos(j,fs)}});
 function todayBtn(i){const b=el('button','btn o','Today');b.type='button';b.style.cssText='padding:4px 10px;margin-top:6px;font-size:.85rem';b.onclick=()=>{i.value=today()};return b}
 /* one statement for everything GMT still owes PRJ: print it or mark it all paid after one bank transfer */
 function statement(owed){
@@ -138,7 +153,7 @@ function render(){
   $('mt').textContent=monthText(month);
   const f=$('flt').value,inM=items.filter(j=>j.date.slice(0,7)===month&&j.status!=='Cancelled');
   const sh=items.length?items[0].share:50;
-  $('how').textContent='How it works: just write what the CX driver cost (everything else is filled in and VAT is worked out for you). Your invoice to the customer (without VAT) − the CX driver = what is left. GMT keeps '+(100-sh)+'%, PRJ gets '+sh+'% and invoices Trident Professional Services Ltd for it.';
+  $('how').textContent='How it works: write what the CX driver cost and add the delivery photo (everything else is filled in and VAT is worked out for you). Your invoice to the customer (without VAT) − the CX driver = what is left. GMT keeps '+(100-sh)+'%, PRJ gets '+sh+'% and invoices Trident Professional Services Ltd for it.';
   const S=k=>inM.reduce((t,j)=>t+(j[k]||0),0),tl=$('tiles');tl.textContent='';
   const tile=(t,v,c)=>{const b=el('div','tile');b.appendChild(el('span','',t));const x=el('b','',v);if(c)x.style.color=c;b.appendChild(x);tl.appendChild(b)};
   tile('Jobs',String(inM.length));tile('Invoiced to customers (net)',gbp(S('base')));tile('CX drivers',gbp(S('cost')));tile('Left to split',gbp(S('left')));tile('GMT share',gbp(S('gmtShare')),'#1F6FEB');tile('PRJ share',gbp(S('prjGross')),'#2F6B0F');
@@ -159,9 +174,14 @@ function card(j){
   t.appendChild(el('div','sub',dayText(j.date)+' · agreed price '+gbp(j.price)+' + VAT'+(j.partnerRef?' · GMT ref '+j.partnerRef:'')+' · '+j.status));
   if(j.notes){const n=el('div','sub',j.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
   top.appendChild(t);
-  const ob=el('button','btn '+(open===j.id?'o':'g'),open===j.id?'Close':'Fill in / view');ob.type='button';ob.onclick=()=>{open=open===j.id?null:j.id;render()};top.appendChild(ob);
+  const bw=el('div');bw.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+  const fi=el('input');fi.type='file';fi.accept='image/*';fi.multiple=true;fi.hidden=true;fi.onchange=()=>addPhotos(j,fi.files);
+  const pb=el('button','btn o',j.photos&&j.photos.length?'📷 Add another photo':'📷 Add delivery photo');pb.type='button';pb.onclick=()=>fi.click();
+  const ob=el('button','btn '+(open===j.id?'o':'g'),open===j.id?'Close':'Fill in / view');ob.type='button';ob.onclick=()=>{open=open===j.id?null:j.id;render()};
+  bw.append(pb,ob,fi);top.appendChild(bw);
   c.appendChild(top);
   const s0=split(j,j.cost,j.gmtInvNet);
+  if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
   const sum=el('div','sub','CX driver '+gbp(j.cost)+' · left '+gbp(s0.left)+' · GMT '+gbp(s0.gmt)+' · PRJ '+gbp(s0.prjGross)+(j.gmtInvNo?' · your invoice '+j.gmtInvNo:''));sum.style.marginTop='6px';c.appendChild(sum);
   if(open!==j.id)return c;
   const g=el('div','grid');g.style.marginTop='8px';
@@ -186,7 +206,7 @@ function card(j){
     if(net>0&&Math.abs(net-j.price)>0.005)ln('Your invoice ('+gbp(net)+') is different from the agreed price ('+gbp(j.price)+'). The split uses your invoice.','warn');
     if(s.left<0)ln('The driver cost is more than the invoice. Please check.','warn')};
   iVat.oninput=()=>{iVat.dataset.t='1';upd()};[iC,iNet].forEach(i=>i.oninput=upd);upd();
-  if(j.photos&&j.photos.length){const p=el('div','photos');p.style.marginTop='10px';p.appendChild(el('div','sub','Proof of delivery:'));j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);p.appendChild(a)});c.appendChild(p)}
+  if(j.photos&&j.photos.length){const p=el('div','photos');p.style.marginTop='10px';p.appendChild(el('div','sub','Proof of delivery (you can also paste a photo here with Ctrl+V):'));j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);p.appendChild(a)});c.appendChild(p)}
   const er=el('div','err');c.appendChild(er);
   const ac=el('div','acts'),sv=el('button','btn g','Save');sv.type='button';ac.appendChild(sv);
   if(j.gmtUpdatedAt)ac.appendChild(el('span','sub','Last saved '+new Date(j.gmtUpdatedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));

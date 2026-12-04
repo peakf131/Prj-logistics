@@ -290,7 +290,7 @@ const DriveApp = {
   Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 },
   folder: {
     createFile: blob => {
-      const ref = (/^(PRJ-[A-Z0-9-]+?)-(Collected|Delivered|Problem)-/.exec(blob.name || '') || [])[1] || '';
+      const ref = (/^((?:PRJ|BRK)-[A-Z0-9-]+?)-(Collected|Delivered|Problem)-/.exec(blob.name || '') || [])[1] || '';
       const p = { id: crypto.randomUUID().replace(/-/g, ''), ref: ref, name: blob.name, mime: blob.type || 'image/jpeg', size: blob.bytes.length, b64: bytesToB64(blob.bytes) };
       RT.photos.push(p);
       return photoFile(p);
@@ -977,7 +977,7 @@ async function handleAdmin(d, out) {
       if (d.action === 'admin_partner_pw') return send(partnerSetPassword(d, auth.name));
       if (d.action === 'admin_broker_status') return send(brokerStatus(d, auth.name));
       if (d.action === 'admin_broker_delete') return send(brokerDelete(d.id));
-      if (d.action === 'admin_broker_pod') return send(brokerPod(d, auth.name));
+      if (d.action === 'admin_broker_pod') return send(await brokerPod(d, auth.name));
       if (d.action === 'admin_diary_delete') return send(diaryDelete(cleanText(d.id, 20)));
       if (d.action === 'admin_outreach_save') return send(outreachSave(d, auth.name));
       if (d.action === 'admin_outreach_bulk') return send(outreachBulk(d, auth.name));
@@ -3889,6 +3889,20 @@ function handlePartner(d) {
   }
   if (!checkPartnerToken(d.key)) return { ok: false, login: true, message: 'Please log in again.' };
   if (d.action === 'partner_jobs') return { ok: true, items: brokerList().filter(j => j.billing === 'gmt').map(partnerRow) };
+  if (d.action === 'partner_photo') {   // GMT adds the delivery photo; PRJ then sends it to the customer from the admin panel with one click
+    const f = brokerFind(cleanText(d.id, 20));
+    if (!f) return { ok: false, message: 'Job not found. Refresh the list.' };
+    const job = brokerRow(f.r);
+    if (job.billing !== 'gmt') return { ok: false, message: 'Job not found. Refresh the list.' };
+    const pics = Array.isArray(d.photos) ? d.photos.slice(0, 6) : [];
+    if (!pics.length) return { ok: false, message: 'Add a photo first.' };
+    const sp = brokerSavePhotos(f, job, pics);
+    if (sp.error) return { ok: false, message: sp.error };
+    if (['New', 'Sent to GMT', 'Collected'].indexOf(job.status) >= 0) { f.sh.getRange(f.n, 10).setValue('Delivered'); f.r[9] = 'Delivered'; }
+    f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), 'GMT']]);
+    try { notifyPhones('📷 GMT added the delivery photo\n' + job.customer + ' · ' + job.from.split(',')[0] + ' → ' + job.to.split(',')[0] + '\nOpen GMT jobs in the admin panel and press “Email photo to customer”.'); } catch (e) {}
+    return { ok: true, item: partnerRow(brokerRow(f.r)) };
+  }
   if (d.action === 'partner_paid_many') {   // one bank transfer for several jobs: mark them all paid to PRJ on one date
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || '')) ? String(d.date) : Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd');
     const ids = (Array.isArray(d.ids) ? d.ids : []).map(x => cleanText(x, 20)).filter(Boolean).slice(0, 300), done = [];
@@ -3980,21 +3994,31 @@ function brokerDelete(id) {
   return { ok: true };
 }
 /* new photos (JPEG, made small in the browser) are kept with the job; the email goes to the customer with them attached */
-function brokerPod(d, by) {
-  const f = brokerFind(cleanText(d.id, 20));
-  if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
-  const job = brokerRow(f.r), pics = Array.isArray(d.photos) ? d.photos.slice(0, 6) : [];
-  const blobs = [], urls = job.photos.slice();
-  const stamp = Utilities.formatDate(new Date(), 'Europe/London', 'yyyyMMdd-HHmm');
+/* delivery photos of a brokered job: named BRK-<ID>-Delivered-... so they can be found again and attached to the customer's email */
+function brokerPhotoRef(job) { return 'BRK-' + String(job.id).toUpperCase(); }
+function brokerSavePhotos(f, job, pics) {
+  const blobs = [], urls = job.photos.slice(), stamp = Utilities.formatDate(new Date(), 'Europe/London', 'yyyyMMdd-HHmm');
   for (let i = 0; i < pics.length; i++) {
     const b64 = String(pics[i] || '').replace(/^data:image\/\w+;base64,/, '');
-    if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return { ok: false, message: 'Photo ' + (i + 1) + ' could not be read.' };
-    if (b64.length > 4000000) return { ok: false, message: 'Photo ' + (i + 1) + ' is too big.' };
-    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', 'Delivery-' + job.date + '-' + stamp + '-' + (urls.length + 1) + '.jpg');
-    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl()); blobs.push(blob); } catch (e) { return { ok: false, message: 'Could not save the photo.' }; }
+    if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return { error: 'Photo ' + (i + 1) + ' could not be read.' };
+    if (b64.length > 4000000) return { error: 'Photo ' + (i + 1) + ' is too big.' };
+    if (urls.length >= 10) return { error: 'Up to 10 photos for one job.' };
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', brokerPhotoRef(job) + '-Delivered-' + stamp + '-' + (urls.length + 1) + '.jpg');
+    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl()); blobs.push(blob); } catch (e) { return { error: 'Could not save the photo.' }; }
   }
   f.sh.getRange(f.n, 13).setValue(urls.join(' '));
   f.r[12] = urls.join(' ');
+  return { blobs: blobs, urls: urls };
+}
+async function brokerPod(d, by) {
+  const f = brokerFind(cleanText(d.id, 20));
+  if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
+  const job = brokerRow(f.r), pics = Array.isArray(d.photos) ? d.photos.slice(0, 6) : [];
+  let stored = [];   // photos saved before (by GMT in the partner portal, or with "Only save the photo")
+  if (d.send) try { stored = (await findFiles(brokerPhotoRef(job))).slice(0, 8).map(x => x.getBlob()); } catch (e) {}
+  const sp = brokerSavePhotos(f, job, pics);
+  if (sp.error) return { ok: false, message: sp.error };
+  const urls = sp.urls, blobs = stored.concat(sp.blobs).slice(0, 8);
   if (!d.send) { f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), by]]); return { ok: true, item: brokerRow(f.r) }; }
   const to = cleanText(d.to || job.email, 120);
   if (!validEmail(to)) return { ok: false, message: 'Add the customer email first.' };
