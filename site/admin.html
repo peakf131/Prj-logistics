@@ -369,7 +369,7 @@ function logout(msg){key='';try{localStorage.removeItem(KEY)}catch(e){}clearInte
 async function enter(k,fromForm){
   key=k;
   const ok=await load(false);
-  if(ok){try{localStorage.setItem(KEY,k)}catch(e){}$('lock').hidden=true;$('app').hidden=false;$('hr').hidden=false;clearInterval(timer);timer=setInterval(()=>{const ae=document.activeElement;if(!document.hidden&&!document.querySelector('.job.open')&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&$('list').contains(ae)))load(true)},60000)}
+  if(ok){try{localStorage.setItem(KEY,k)}catch(e){}$('lock').hidden=true;$('app').hidden=false;$('hr').hidden=false;clearInterval(timer);timer=setInterval(()=>{const ae=document.activeElement;if(!document.hidden&&!document.querySelector('.job.open')&&!(tab==='__gmt'&&(bkEdit||bkOpen))&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&$('list').contains(ae)))load(true)},60000)}
   else if(fromForm&&!$('lerr').textContent)$('lerr').textContent='Could not log in.';
 }
 $('lf').onsubmit=async e=>{
@@ -1413,9 +1413,9 @@ function diaInvoiceList(){const box=el('div','obox');box.appendChild(el('h3','',
     box.appendChild(r)});
   return box}
 /* ---------- 🤝 GMT jobs: customers email us from → to, we pass the job to GMT and keep a commission; photo of the delivery goes to the customer ---------- */
-let bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
+let bkOld=false,bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
 const BK_COL={'New':'#6B7A90','Sent to GMT':'#1F6FEB','Collected':'#B26B00','Delivered':'#2F6B0F','Invoiced':'#7A3FB0','Paid':'#0E7C66','Cancelled':'#B42318'};
-async function loadBroker(){try{const a=await api({action:'admin_broker'});bkItems=a.ok?a.items:[];bkKnown=a.known||[];if(a.statuses)bkStatuses=a.statuses;if(!a.ok)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
+async function loadBroker(){try{const a=await api({action:'admin_broker'});bkOld=!a.ok&&/unknown action/i.test(a.message||'');bkItems=a.ok?a.items:[];bkKnown=a.known||[];if(a.statuses)bkStatuses=a.statuses;if(!a.ok&&!bkOld)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
 /* a photo from the phone camera, a file or the clipboard -> small JPEG (long side 1600 px) */
 function bkShrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.82))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Not a picture'))};im.src=u})}
 async function bkAddFiles(id,files){const list=[...files].filter(f=>/^image\//.test(f.type));if(!list.length){toast('That is not a picture.',true);return}
@@ -1436,6 +1436,7 @@ function renderBroker(){
   const nb=el('button','btn g','➕ New job');nb.onclick=()=>{bkEdit='new';renderBroker();setTimeout(()=>{const f=$('bkCust');if(f)f.focus()},50)};bar.appendChild(nb);
   list.appendChild(bar);
   if(!bkItems){list.appendChild(el('div','empty','Loading…'));loadBroker();return}
+  if(bkOld){const w=el('div','obox');w.style.cssText='border:2px solid #B42318;background:#FFF1F0;color:#7A1A12';w.appendChild(el('h3','','⚠ The server is not updated yet'));w.appendChild(el('div','','GMT jobs cannot be saved until the new cloudflare-worker.js is deployed in Cloudflare (Workers → prj-api → Edit code → paste → Deploy). Then press Refresh.'));const rb=el('button','btn o','Try again');rb.style.marginTop='10px';rb.onclick=()=>{bkItems=null;renderBroker()};w.appendChild(rb);list.appendChild(w);return}
   const inM=bkItems.filter(x=>x.date.slice(0,7)===bkMonth&&x.status!=='Cancelled');
   const sum=el('div','rtiles');const tile=(t,v,col)=>{const b=el('div','rtile');b.appendChild(el('span','',t));const vb=el('b','',v);if(col)vb.style.color=col;b.appendChild(vb);sum.appendChild(b)};
   const S=k=>inM.reduce((t,x)=>t+(x[k]||0),0),tm=S('commission');
@@ -1509,7 +1510,7 @@ function bkForm(ed){
   sv.onclick=async()=>{er.textContent='';sv.disabled=true;
     try{const d=await api({action:'admin_broker_save',item:{id:ed?ed.id:'',date:iD.value,status:iS.value,customer:iC.value.trim(),email:iE.value.trim(),phone:iP.value.trim(),custRef:iR.value.trim(),from:iF.value.trim(),to:iT.value.trim(),price:iPr.value.trim(),cost:iCo.value.trim(),partnerRef:iG.value.trim(),notes:iN.value.trim(),partner:'GMT',vat:iV.value,costVatOn:iGv.checked,flatRate:iFr.value.trim()}});
       try{localStorage.setItem('prj_bk_vat',JSON.stringify({vat:iV.value,fr:iFr.value.trim()||lv.fr||''}))}catch(e){}
-      if(!d.ok){er.textContent=d.message||'Not saved';sv.disabled=false;return}
+      if(!d.ok){er.textContent=/unknown action/i.test(d.message||'')?'Not saved: the server is not updated yet. Deploy the new cloudflare-worker.js in Cloudflare.':(d.message||'Not saved');sv.disabled=false;return}
       if(ed)bkItems=bkItems.map(x=>x.id===ed.id?d.item:x);else bkItems.unshift(d.item);
       bkEdit=null;bkMonth=d.item.date.slice(0,7);toast((ed?'Saved: ':'Added: ')+d.item.customer+' · commission '+gbp(d.item.commission));renderBroker()}catch(e){er.textContent='Could not connect.';sv.disabled=false}};
   return box}
