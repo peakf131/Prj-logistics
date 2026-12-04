@@ -1417,9 +1417,18 @@ let bkOld=false,bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collect
 const BK_COL={'New':'#6B7A90','Sent to GMT':'#1F6FEB','Collected':'#B26B00','Delivered':'#2F6B0F','Invoiced':'#7A3FB0','Paid':'#0E7C66','Cancelled':'#B42318'};
 async function loadBroker(){try{const a=await api({action:'admin_broker'});bkOld=!a.ok&&/unknown action/i.test(a.message||'');bkItems=a.ok?a.items:[];bkKnown=a.known||[];if(a.statuses)bkStatuses=a.statuses;if(!a.ok&&!bkOld)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
 /* a photo from the phone camera, a file or the clipboard -> small JPEG (long side 1600 px) */
-function bkShrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.82))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Not a picture'))};im.src=u})}
+/* the same strip as the driver app: under the photo (nothing of the goods covered) our logo, the website, the customer ref and the date */
+function bkBrand(x,w,h,band,label){
+  const logo=document.querySelector('.brand img')||document.querySelector('img[alt="PRJ Logistics"]'),pad=Math.round(band*0.16),y=h;
+  x.fillStyle='#040C18';x.fillRect(0,y,w,band);x.fillStyle='#77B72B';x.fillRect(0,y,w,Math.max(3,Math.round(band*0.05)));
+  if(logo&&logo.complete&&logo.naturalWidth){const lh=band-pad*2;x.drawImage(logo,pad,y+pad+Math.round(band*0.03),Math.round(lh*logo.naturalWidth/logo.naturalHeight),lh)}
+  const now=new Date(),when=now.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+' '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const fs=Math.round(band*0.25);x.textAlign='right';x.fillStyle='#fff';x.font='700 '+fs+'px Arial, sans-serif';x.fillText('prjlogistics.co.uk',w-pad,y+band*0.45);
+  x.fillStyle='rgba(255,255,255,.85)';x.font='500 '+Math.round(fs*0.85)+'px Arial, sans-serif';x.fillText([label,when].filter(Boolean).join('  ·  '),w-pad,y+band*0.8)}
+function bkShrink(file,label){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas'),W=Math.round(im.width*s),H=Math.round(im.height*s),band=Math.max(64,Math.round(Math.min(W,H)*0.12));c.width=W;c.height=H+band;const cx=c.getContext('2d');cx.drawImage(im,0,0,W,H);try{bkBrand(cx,W,H,band,label)}catch(e){}URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.82))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Not a picture'))};im.src=u})}
 async function bkAddFiles(id,files){const list=[...files].filter(f=>/^image\//.test(f.type));if(!list.length){toast('That is not a picture.',true);return}
-  bkPics[id]=bkPics[id]||[];for(const f of list){if(bkPics[id].length>=6){toast('Up to 6 photos at a time.',true);break}try{bkPics[id].push(await bkShrink(f))}catch(e){toast('Could not read the picture.',true)}}
+  bkPics[id]=bkPics[id]||[];const job=(bkItems||[]).find(x=>x.id===id),label=job?(job.custRef?'Ref '+job.custRef:job.customer):'';
+  for(const f of list){if(bkPics[id].length>=6){toast('Up to 6 photos at a time.',true);break}try{bkPics[id].push(await bkShrink(f,label))}catch(e){toast('Could not read the picture.',true)}}
   bkOpen=id;renderBroker()}
 document.addEventListener('paste',e=>{if(tab!=='__gmt'||!bkOpen)return;const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(!fs.length)return;e.preventDefault();bkAddFiles(bkOpen,fs)});
 const BK_VAT={flat:'Flat rate: customer +20% VAT (Patryk)',standard:'Standard VAT: +20%, GMT VAT reclaimed',none:'No VAT (not VAT registered)'};
