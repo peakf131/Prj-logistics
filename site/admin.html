@@ -1563,7 +1563,7 @@ function bkCard(x){
   t.appendChild(el('div','sub',diaDayLabel(x.date)+(x.partnerRef?' · GMT '+x.partnerRef:'')+(x.email?' · '+x.email:' · no email')+(x.phone?' · '+x.phone:'')));
   const money=x.billing==='gmt'?el('div','sub','Customer '+gbp(x.base)+' − CX driver '+gbp(x.cost)+' = '+gbp(x.left)+', our '+x.share+'% · we invoice GMT '+gbp(x.invoiceGmtGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = '):el('div','sub','Customer '+gbp(x.priceGross)+(x.priceVat?' (incl. VAT '+gbp(x.priceVat)+')':' (no VAT)')+' − GMT '+gbp(x.costGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = ');const mb=el('b','',gbp(x.commission));mb.style.color=x.commission<0?'#B42318':'#2F6B0F';money.appendChild(mb);t.appendChild(money);
   if(x.notes){const n=el('div','sub',x.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
-  if(x.billing==='gmt'&&(x.costByGmt||x.gmtNote)){const gl=el('div','sub','🤝 From GMT: '+[x.costByGmt?'CX driver '+gbp(x.cost):'',x.custPaid?'customer paid '+diaDayLabel(x.custPaid):''].filter(Boolean).join(' · '));gl.style.color='#1F6FEB';t.appendChild(gl);
+  if(x.billing==='gmt'&&(x.costByGmt||x.gmtNote||x.podName||x.podTime)){const gl=el('div','sub','🤝 From GMT: '+[x.costByGmt?'CX driver '+gbp(x.cost):'',x.podTime||x.podName?'delivered'+(x.podTime?' '+x.podTime:'')+(x.podName?', received by '+x.podName:''):'',x.custPaid?'customer paid '+diaDayLabel(x.custPaid):''].filter(Boolean).join(' · '));gl.style.color='#1F6FEB';t.appendChild(gl);
     if(x.priceMismatch){const w=el('div','sub','⚠ GMT invoiced '+gbp(x.gmtInvNet)+', not the agreed '+gbp(x.price)+'. The split uses their invoice.');w.style.cssText='color:#B42318;font-weight:600';t.appendChild(w)}
     if(x.gmtNote){const n=el('div','sub','GMT note: '+x.gmtNote);n.style.whiteSpace='pre-wrap';t.appendChild(n)}}
   if(x.photos.length&&!x.sentAt){const s=el('div','sub','📷 Delivery photo ready'+(x.by==='GMT'?' (added by GMT)':'')+': press “Send photo to customer”.');s.style.cssText='color:#B26B00;font-weight:700';t.appendChild(s)}
@@ -1577,7 +1577,7 @@ function bkCard(x){
   btn('📋 Copy for GMT','o',async()=>{try{await navigator.clipboard.writeText(bkGmtText(x));toast('Copied. Paste it into your message to GMT.')}catch(e){prompt('Copy this for GMT:',bkGmtText(x))}});
   const ready=x.photos.length&&!x.sentAt;
   if(ready&&x.email&&bkOpen!==x.id){const sb=btn('📧 Send photo to customer ('+x.photos.length+')','g',async()=>{if(!confirm('Email the delivery photo to '+x.email+'?'))return;sb.disabled=true;sb.textContent='Sending…';
-      try{const now=new Date(),d=await api({action:'admin_broker_pod',id:x.id,send:true,photos:[],to:x.email,when:now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' at '+now.toTimeString().slice(0,5),copy:true});
+      try{const now=new Date(),d=await api({action:'admin_broker_pod',id:x.id,send:true,photos:[],to:x.email,when:x.podTime?'':now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' at '+now.toTimeString().slice(0,5),copy:true});
         if(!d.ok){toast(d.message||'Not sent',true);sb.disabled=false;sb.textContent='📧 Send photo to customer';return}bkItems=bkItems.map(y=>y.id===x.id?d.item:y);toast('✅ Photo emailed to '+d.sentTo+'.');renderBroker()}catch(e){toast('Could not connect',true);sb.disabled=false}});
     btn('📷','o',()=>{bkOpen=x.id;renderBroker()}).title='Open the photo: add a message, who received it, more photos'}
   else btn(bkOpen===x.id?'📷 Hide photo':ready?'📧 Send photo to customer ('+x.photos.length+')':'📷 Delivery photo','g',()=>{bkOpen=bkOpen===x.id?null:x.id;renderBroker()});
@@ -1603,8 +1603,8 @@ function bkPod(x){
   if(x.photos.length)w.appendChild(el('div','sub','Green frame = already saved, blue = new. All of them go with the email.'));
   const g=el('div','grid2');const fld=(lab,node,wide)=>{const d=el('div');if(wide)d.style.gridColumn='1/-1';d.appendChild(el('label','',lab));d.appendChild(node);g.appendChild(d);return node};
   const iE=el('input');iE.type='email';iE.value=x.email;iE.placeholder='customer@company.co.uk';fld('Send to',iE);
-  const iH=el('input');iH.placeholder='e.g. David (optional)';iH.maxLength=60;{const k=bkKnown.find(k=>x.email&&k.email===x.email.toLowerCase());if(k&&k.contact&&k.contact!==k.company)iH.value=k.contact.split(' ')[0]}fld('Hello … (contact name)',iH);const iR=el('input');iR.placeholder='e.g. Sam at reception';iR.maxLength=80;fld('Received by (optional)',iR);
-  const now=new Date();const iW=el('input');iW.maxLength=60;iW.value=now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' at '+now.toTimeString().slice(0,5);fld('Delivered (date and time)',iW);
+  const iH=el('input');iH.placeholder='e.g. David (optional)';iH.maxLength=60;{const k=bkKnown.find(k=>x.email&&k.email===x.email.toLowerCase());if(k&&k.contact&&k.contact!==k.company)iH.value=k.contact.split(' ')[0]}fld('Hello … (contact name)',iH);const iR=el('input');iR.placeholder='e.g. Sam at reception';iR.maxLength=80;iR.value=x.podName||'';fld('Received by (optional)',iR);
+  const now=new Date(),pd=x.podTime?new Date(x.date+'T12:00:00'):now;const iW=el('input');iW.maxLength=60;iW.value=pd.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' at '+(x.podTime||now.toTimeString().slice(0,5));fld('Delivered (date and time)',iW);
   const iN=el('textarea');iN.rows=2;iN.maxLength=1000;iN.placeholder='optional message to the customer, e.g. Left with reception, 2 boxes.';fld('Message',iN,true);
   w.appendChild(g);
   const cl=el('label');cl.style.cssText='display:flex;gap:8px;align-items:center;margin:10px 0 0;text-transform:none;letter-spacing:normal;font-size:1rem;color:inherit;font-weight:600;cursor:pointer';
