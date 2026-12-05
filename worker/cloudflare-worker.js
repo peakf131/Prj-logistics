@@ -3905,7 +3905,7 @@ function handlePartner(d) {
     if (job.billing !== 'gmt') return { ok: false, message: 'Job not found. Refresh the list.' };
     const pics = Array.isArray(d.photos) ? d.photos.slice(0, 6) : [];
     if (!pics.length) return { ok: false, message: 'Add a photo first.' };
-    const sp = brokerSavePhotos(f, job, pics, d.kind === 'pod' ? 'pod' : 'parcel');
+    const sp = brokerSavePhotos(f, job, pics, Array.isArray(d.kinds) ? pics.map((p, i) => d.kinds[i] === 'pod' ? 'pod' : 'parcel') : (d.kind === 'pod' ? 'pod' : 'parcel'));
     if (sp.error) return { ok: false, message: sp.error };
     if (['New', 'Sent to GMT', 'Collected'].indexOf(job.status) >= 0) { f.sh.getRange(f.n, 10).setValue('Delivered'); f.r[9] = 'Delivered'; }
     f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), 'GMT']]);
@@ -4002,8 +4002,9 @@ function brokerSavePhotos(f, job, pics, kind) {   // kind 'pod' = photo of the s
     if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return { error: 'Photo ' + (i + 1) + ' could not be read.' };
     if (b64.length > 4000000) return { error: 'Photo ' + (i + 1) + ' is too big.' };
     if (urls.length >= 10) return { error: 'Up to 10 photos for one job.' };
-    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', brokerPhotoRef(job) + (kind === 'pod' ? '-POD-' : '-Delivered-') + stamp + '-' + (urls.length + 1) + '.jpg');
-    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl() + (kind === 'pod' ? '#pod' : '')); blobs.push(blob); } catch (e) { return { error: 'Could not save the photo.' }; }
+    const k = Array.isArray(kind) ? kind[i] : kind;   // one kind for all, or one per photo
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', brokerPhotoRef(job) + (k === 'pod' ? '-POD-' : '-Delivered-') + stamp + '-' + (urls.length + 1) + '.jpg');
+    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl() + (k === 'pod' ? '#pod' : '')); blobs.push(blob); } catch (e) { return { error: 'Could not save the photo.' }; }
   }
   f.sh.getRange(f.n, 13).setValue(urls.join(' '));
   f.r[12] = urls.join(' ');
