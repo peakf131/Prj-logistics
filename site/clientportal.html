@@ -123,21 +123,21 @@ function shrink(file,label){return new Promise((ok,no)=>{const u=URL.createObjec
 let stage=null;
 function stagePhotos(j,files){const list=[...files].filter(f=>/^image\//.test(f.type));if(!list.length){toast('That is not a picture.',true);return}
   if(!stage||stage.id!==j.id)stage={id:j.id,items:[]};
-  const has=k=>(j.photos||[]).some(u=>k==='pod'?/#pod$/.test(u):!/#pod$/.test(u))||stage.items.some(x=>x.kind===k);
+  const has=k=>(j.photos||[]).some(u=>/#both$/.test(u)||(k==='pod'?/#pod$/.test(u):!/#pod$/.test(u)))||stage.items.some(x=>x.kind===k||x.kind==='both');
   list.slice(0,6-stage.items.length).forEach(f=>{const kind=!has('parcel')?'parcel':!has('pod')?'pod':'parcel';stage.items.push({f,url:URL.createObjectURL(f),kind})});
   render();setTimeout(()=>{const s=document.getElementById('stage');if(s)s.scrollIntoView({block:'center',behavior:'smooth'})},50)}
 function clearStage(){if(stage)stage.items.forEach(x=>URL.revokeObjectURL(x.url));stage=null}
 async function uploadStage(j,btn){if(!stage||!stage.items.length)return;btn.disabled=true;btn.textContent='Uploading…';
-  try{const pics=[],kinds=[];for(const x of stage.items){pics.push(await shrink(x.f,(x.kind==='pod'?'POD · ':'')+(j.custRef?'Ref '+j.custRef:j.customer)));kinds.push(x.kind)}
+  try{const pics=[],kinds=[];for(const x of stage.items){pics.push(await shrink(x.f,(x.kind==='pod'?'POD · ':x.kind==='both'?'Parcel + POD · ':'')+(j.custRef?'Ref '+j.custRef:j.customer)));kinds.push(x.kind)}
     const d=await api({action:'partner_photo',id:j.id,photos:pics,kinds});if(!d.ok){if(d.login){logout(d.message);return}toast(d.message||'Not saved',true);btn.disabled=false;btn.textContent='Upload';return}
     items=items.map(x=>x.id===j.id?d.item:x);clearStage();toast('✔ Saved. PRJ will send the photos to the customer.');render()}catch(e){toast('Could not upload. Try again.',true);btn.disabled=false;btn.textContent='Upload'}}
 function stageBox(j){const w=el('div');w.id='stage';w.style.cssText='margin-top:12px;border:2px solid #77B72B;border-radius:14px;padding:12px 14px;background:#F6FBEF';
-  w.appendChild(el('b','','Mark each photo, then press Upload'));
+  w.appendChild(el('b','','Mark each photo, then press Upload'));w.appendChild(el('div','sub','One photo showing both the parcel and the POD? Mark it as Both.'));
   const row=el('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:14px;margin:10px 0';
   stage.items.forEach((x,i)=>{const c=el('div');c.style.cssText='display:flex;flex-direction:column;gap:6px;align-items:center';
-    const im=el('img');im.src=x.url;im.alt='Photo '+(i+1);im.style.cssText='width:120px;height:120px;object-fit:cover;border-radius:10px;border:2px solid '+(x.kind==='pod'?'#1F6FEB':'#77B72B');
+    const im=el('img');im.src=x.url;im.alt='Photo '+(i+1);im.style.cssText='width:120px;height:120px;object-fit:cover;border-radius:10px;border:2px solid '+(x.kind==='pod'?'#1F6FEB':x.kind==='both'?'#7A3FB0':'#77B72B');
     const tg=el('div');tg.style.cssText='display:flex;border:1.5px solid var(--line);border-radius:99px;overflow:hidden';
-    [['parcel','📦 Parcel'],['pod','📄 POD']].forEach(([k,l])=>{const b=el('button','',l);b.type='button';b.style.cssText='border:0;padding:5px 10px;font-weight:700;font-size:.85rem;cursor:pointer;background:'+(x.kind===k?(k==='pod'?'#1F6FEB':'#77B72B'):'#fff')+';color:'+(x.kind===k?(k==='pod'?'#fff':'#0E1726'):'#5E6B7C');b.onclick=()=>{x.kind=k;render()};tg.appendChild(b)});
+    [['parcel','📦 Parcel'],['pod','📄 POD'],['both','📦+📄 Both']].forEach(([k,l])=>{const b=el('button','',l);b.type='button';b.style.cssText='border:0;padding:5px 10px;font-weight:700;font-size:.85rem;cursor:pointer;background:'+(x.kind===k?(k==='pod'?'#1F6FEB':k==='both'?'#7A3FB0':'#77B72B'):'#fff')+';color:'+(x.kind===k?(k==='parcel'?'#0E1726':'#fff'):'#5E6B7C');b.onclick=()=>{x.kind=k;render()};tg.appendChild(b)});
     const rm=el('button','link','Remove');rm.type='button';rm.style.color='#B42318';rm.onclick=()=>{URL.revokeObjectURL(x.url);stage.items.splice(i,1);if(!stage.items.length)stage=null;render()};
     c.append(im,tg,rm);row.appendChild(c)});
   w.appendChild(row);
@@ -174,7 +174,7 @@ function card(j){
   if(j.notes){const n=el('div','sub',j.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
   top.appendChild(t);
   const bw=el('div');bw.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
-  const nP=(j.photos||[]).filter(u=>/#pod$/.test(u)).length,nG=(j.photos||[]).length-nP;
+  const nB=(j.photos||[]).filter(u=>/#both$/.test(u)).length,nP=(j.photos||[]).filter(u=>/#pod$/.test(u)).length+nB,nG=(j.photos||[]).length-nP+nB;
   const fi=el('input');fi.type='file';fi.accept='image/*';fi.multiple=true;fi.hidden=true;fi.onchange=()=>stagePhotos(j,fi.files);
   const pb=el('button','btn o','📷 Add photos: parcel + POD'+(nG&&nP?' ✔':nG||nP?' (1 of 2)':''));pb.type='button';pb.title='Pick the parcel photo and the POD document together';pb.onclick=()=>fi.click();
   const fd=el('span');
@@ -184,7 +184,7 @@ function card(j){
   c.appendChild(top);
   if(stage&&stage.id===j.id)c.appendChild(stageBox(j));
   const s0=split(j,j.cost,j.gmtInvNet);
-  if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt=/#pod$/.test(u)?'POD document':'Parcel photo';im.title=im.alt;a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
+  if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt=/#both$/.test(u)?'Parcel + POD':/#pod$/.test(u)?'POD document':'Parcel photo';im.title=im.alt;a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
   const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left)+' → GMT '+gbp(s0.gmt)+' · PRJ '+gbp(s0.prj));sum.style.marginTop='6px';c.appendChild(sum);
   if(open!==j.id)return c;
   const jb=el('div');jb.style.cssText='margin-top:14px;background:#F7F9F6;border:1.5px dashed var(--line);border-radius:14px;padding:14px 16px';
@@ -206,7 +206,7 @@ function card(j){
 
     if(s.left<0)ln('The driver cost is more than the invoice. Please check.','warn')};
   iC.oninput=upd;upd();
-  if(j.photos&&j.photos.length){const p=el('div','photos');p.style.marginTop='10px';p.appendChild(el('div','sub','Parcel photo and POD document:'));j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt=/#pod$/.test(u)?'POD document':'Parcel photo';im.title=im.alt;a.appendChild(im);p.appendChild(a)});c.appendChild(p)}
+  if(j.photos&&j.photos.length){const p=el('div','photos');p.style.marginTop='10px';p.appendChild(el('div','sub','Parcel photo and POD document:'));j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt=/#both$/.test(u)?'Parcel + POD':/#pod$/.test(u)?'POD document':'Parcel photo';im.title=im.alt;a.appendChild(im);p.appendChild(a)});c.appendChild(p)}
   const er=el('div','err');c.appendChild(er);
   const ac=el('div','acts'),sv=el('button','btn g','Save');sv.type='button';ac.appendChild(sv);
   if(j.gmtUpdatedAt)ac.appendChild(el('span','sub','Last saved '+new Date(j.gmtUpdatedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));

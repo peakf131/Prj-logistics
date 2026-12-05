@@ -290,7 +290,7 @@ const DriveApp = {
   Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 },
   folder: {
     createFile: blob => {
-      const ref = (/^((?:PRJ|BRK)-[A-Z0-9-]+?)-(Collected|Delivered|Problem|POD)-/.exec(blob.name || '') || [])[1] || '';
+      const ref = (/^((?:PRJ|BRK)-[A-Z0-9-]+?)-(Collected|Delivered|Problem|POD|BOTH)-/.exec(blob.name || '') || [])[1] || '';
       const p = { id: crypto.randomUUID().replace(/-/g, ''), ref: ref, name: blob.name, mime: blob.type || 'image/jpeg', size: blob.bytes.length, b64: bytesToB64(blob.bytes) };
       RT.photos.push(p);
       return photoFile(p);
@@ -3905,7 +3905,7 @@ function handlePartner(d) {
     if (job.billing !== 'gmt') return { ok: false, message: 'Job not found. Refresh the list.' };
     const pics = Array.isArray(d.photos) ? d.photos.slice(0, 6) : [];
     if (!pics.length) return { ok: false, message: 'Add a photo first.' };
-    const sp = brokerSavePhotos(f, job, pics, Array.isArray(d.kinds) ? pics.map((p, i) => d.kinds[i] === 'pod' ? 'pod' : 'parcel') : (d.kind === 'pod' ? 'pod' : 'parcel'));
+    const sp = brokerSavePhotos(f, job, pics, Array.isArray(d.kinds) ? pics.map((p, i) => ['pod', 'both'].indexOf(d.kinds[i]) >= 0 ? d.kinds[i] : 'parcel') : (d.kind === 'pod' ? 'pod' : 'parcel'));
     if (sp.error) return { ok: false, message: sp.error };
     if (['New', 'Sent to GMT', 'Collected'].indexOf(job.status) >= 0) { f.sh.getRange(f.n, 10).setValue('Delivered'); f.r[9] = 'Delivered'; }
     f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), 'GMT']]);
@@ -4003,8 +4003,8 @@ function brokerSavePhotos(f, job, pics, kind) {   // kind 'pod' = photo of the s
     if (b64.length > 4000000) return { error: 'Photo ' + (i + 1) + ' is too big.' };
     if (urls.length >= 10) return { error: 'Up to 10 photos for one job.' };
     const k = Array.isArray(kind) ? kind[i] : kind;   // one kind for all, or one per photo
-    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', brokerPhotoRef(job) + (k === 'pod' ? '-POD-' : '-Delivered-') + stamp + '-' + (urls.length + 1) + '.jpg');
-    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl() + (k === 'pod' ? '#pod' : '')); blobs.push(blob); } catch (e) { return { error: 'Could not save the photo.' }; }
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', brokerPhotoRef(job) + (k === 'pod' ? '-POD-' : k === 'both' ? '-BOTH-' : '-Delivered-') + stamp + '-' + (urls.length + 1) + '.jpg');
+    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl() + (k === 'pod' ? '#pod' : k === 'both' ? '#both' : '')); blobs.push(blob); } catch (e) { return { error: 'Could not save the photo.' }; }
   }
   f.sh.getRange(f.n, 13).setValue(urls.join(' '));
   f.r[12] = urls.join(' ');
@@ -4033,8 +4033,8 @@ async function brokerPod(d, by) {
   if (job.custRef) rows.push(['Your reference', job.custRef]);
   if (job.jobNo) rows.push(['Our job no', String(job.jobNo)]);
   const table = '<table style="border-collapse:collapse;margin:12px 0;font-size:15px">' + rows.map(x => '<tr><td style="padding:4px 14px 4px 0;color:#5E6B7C;vertical-align:top">' + esc(x[0]) + '</td><td style="padding:4px 0"><b>' + esc(x[1]) + '</b></td></tr>').join('') + '</table>';
-  const nPod = blobs.filter(b => /-POD-/.test(b.getName())).length, nPar = blobs.length - nPod;
-  const what = [nPod ? 'the signed proof of delivery' : '', nPar ? (nPar > 1 ? 'photos' : 'a photo') + ' of the delivered goods' : ''].filter(Boolean).join(' and ');
+  const nPod = blobs.filter(b => /-POD-/.test(b.getName())).length, nBoth = blobs.filter(b => /-BOTH-/.test(b.getName())).length, nPar = blobs.length - nPod - nBoth;
+  const what = [nBoth ? 'a photo of the delivered goods with the signed proof of delivery' : '', nPod ? 'the signed proof of delivery' : '', nPar ? (nPar > 1 ? 'photos' : 'a photo') + ' of the delivered goods' : ''].filter(Boolean).join(' and ');
   const links = !blobs.length ? '<p>Photos: ' + urls.map((u, i) => '<a href="' + esc(u) + '">photo ' + (i + 1) + '</a>').join(', ') + '</p>' : '<p>Attached to this email: ' + what + '.</p>';
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0E1726;max-width:560px">' +
     '<h2 style="margin:0 0 8px">Your delivery is complete</h2>' + (first ? '<p>Hello ' + esc(first) + ',</p>' : '<p>Hello,</p>') +
