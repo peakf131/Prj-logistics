@@ -3780,7 +3780,7 @@ const BROKER_STATUS = ['New', 'Sent to GMT', 'Collected', 'Delivered', 'Invoiced
 function brokerSheet() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName('Broker');
-  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %', 'Billing', 'Our share %', 'GMT invoice no', 'GMT invoice net', 'GMT invoice VAT', 'Customer paid GMT', 'GMT paid us', 'GMT note', 'GMT updated', 'Driver cost from GMT', 'Job no']); }
+  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %', 'Billing', 'Our share %', 'GMT invoice no', 'GMT invoice net', 'GMT invoice VAT', 'Customer paid GMT', 'GMT paid us', 'GMT note', 'GMT updated', 'Driver cost from GMT', 'Job no', 'Collect at', 'Deliver by']); }
   return sh;
 }
 function brokerRow(r) {
@@ -3802,7 +3802,8 @@ function brokerRow(r) {
     hmrc = vat === 'standard' ? r2(pv - cv) : vat === 'flat' ? r2(pg * flat / 100) : 0;
     comm = vat === 'standard' ? r2(price - cost) : vat === 'flat' ? r2(pg - hmrc - cg) : r2(price - cg);
   }
-  return { jobNo: Number(r[32]) || 0, billing: billing, share: share, base: base, left: r2(base - cost), gmtShare: billing === 'gmt' ? r2(base - cost - inv) : 0,
+  const hm = v => v instanceof Date ? Utilities.formatDate(v, 'Europe/London', 'HH:mm') : String(v || '').replace(/^'/, '');
+  return { jobNo: Number(r[32]) || 0, collectAt: hm(r[33]), deliverBy: hm(r[34]), billing: billing, share: share, base: base, left: r2(base - cost), gmtShare: billing === 'gmt' ? r2(base - cost - inv) : 0,
     gmtInvNo: String(r[24] || ''), gmtInvNet: gmtInvNet, gmtInvVat: Number(r[26]) || 0, custPaid: String(r[27] || ''), paidUs: String(r[28] || ''), gmtNote: String(r[29] || ''),
     gmtUpdatedAt: r[30] instanceof Date ? r[30].toISOString() : String(r[30] || ''), costByGmt: String(r[31]) === 'yes', priceMismatch: false, invoiceGmt: inv, invoiceGmtVat: invVat, invoiceGmtGross: r2(inv + invVat), vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
     price: price, cost: cost, commission: comm, status: String(r[9] || 'New'), notes: String(r[10] || ''), partnerRef: String(r[11] || ''),
@@ -3877,7 +3878,7 @@ function partnerSetPassword(d, by) {
   return { ok: true, set: true };
 }
 function partnerRow(j) {
-  return { id: j.id, jobNo: j.jobNo, date: j.date, customer: j.customer, from: j.from, to: j.to, custRef: j.custRef, partnerRef: j.partnerRef, status: j.status, notes: j.notes,
+  return { id: j.id, jobNo: j.jobNo, collectAt: j.collectAt, deliverBy: j.deliverBy, date: j.date, customer: j.customer, from: j.from, to: j.to, custRef: j.custRef, partnerRef: j.partnerRef, status: j.status, notes: j.notes,
     price: j.price, cost: j.cost, costByGmt: j.costByGmt, base: j.base, left: j.left, share: j.share,
     prjPart: Math.round(j.left * j.share) / 100, gmtPart: Math.round((j.left - Math.round(j.left * j.share) / 100) * 100) / 100,
     gmtInvNo: j.gmtInvNo, gmtInvNet: j.gmtInvNet, gmtInvVat: j.gmtInvVat, gmtNote: j.gmtNote, gmtUpdatedAt: j.gmtUpdatedAt,
@@ -3959,17 +3960,21 @@ function brokerSave(d, by) {
   const share = String(it.share == null ? '' : it.share).trim() === '' ? 50 : priceNum(it.share);
   if (!(share > 0 && share <= 100)) return { ok: false, message: 'Our share must be between 1 and 100%.' };
   const vatVals = [vat, it.costVatOn ? 'yes' : 'no', flat, it.billing === 'gmt' ? 'gmt' : 'us', share];
+  const hhmm = v => { const m = String(v || '').trim().match(/^(\d{1,2})[:.](\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; };
+  const times = ["'" + hhmm(it.collectAt), "'" + hhmm(it.deliverBy)].map(x => x === "'" ? '' : x);   // kept as text, so the sheet does not turn 09:30 into a date
   const now = new Date();
   if (it.id) {
     const f = brokerFind(it.id);
     if (!f) return { ok: false, message: 'Not found. Refresh the list.' };
     const r = [f.r[0]].concat(vals, [f.r[12] || '', f.r[13] || '', f.r[14] || now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals);
     f.sh.getRange(f.n, 1, 1, 24).setValues([r]);
-    return { ok: true, item: brokerRow(r.concat(f.r.slice(24))) };
+    f.sh.getRange(f.n, 34, 1, 2).setValues([times]);
+    const full = r.concat(f.r.slice(24)); while (full.length < 35) full.push(''); full[33] = times[0].replace(/^'/, ''); full[34] = times[1].replace(/^'/, '');
+    return { ok: true, item: brokerRow(full) };
   }
-  const r = [Utilities.getUuid().replace(/-/g, '').slice(0, 10)].concat(vals, ['', '', now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals, ['', '', '', '', '', '', '', '', brokerNextNo(brokerSheet().getDataRange().getValues().slice(1))]);
+  const r = [Utilities.getUuid().replace(/-/g, '').slice(0, 10)].concat(vals, ['', '', now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals, ['', '', '', '', '', '', '', '', brokerNextNo(brokerSheet().getDataRange().getValues().slice(1))], times);
   brokerSheet().appendRow(r);
-  return { ok: true, item: brokerRow(r) };
+  return { ok: true, item: brokerRow(r.map(v => typeof v === 'string' ? v.replace(/^'(\d\d:\d\d)$/, '$1') : v)) };
 }
 function brokerStatus(d, by) {
   const f = brokerFind(cleanText(d.id, 20));
