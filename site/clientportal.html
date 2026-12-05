@@ -126,14 +126,14 @@ async function addPhotos(j,files){const list=[...files].filter(f=>/^image\//.tes
     items=items.map(x=>x.id===j.id?d.item:x);toast('📷 Photo saved. PRJ will send it to the customer.');render()}catch(e){toast('Could not upload. Try again.',true)}}
 document.addEventListener('paste',e=>{if(!open)return;const j=items.find(x=>x.id===open);const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(j&&fs.length){e.preventDefault();addPhotos(j,fs)}});
 function todayBtn(i){const b=el('button','btn o','Today');b.type='button';b.style.cssText='padding:4px 10px;margin-top:6px;font-size:.85rem';b.onclick=()=>{i.value=today()};return b}
-function split(j,cost,net){const base=net>0?net:j.price;return{base,left:r2(base-cost)}}
+function split(j,cost,net){const base=net>0?net:j.price,left=r2(base-cost),sh=j.share==null?50:j.share,prj=r2(left*sh/100);return{base,left,sh,prj,gmt:r2(left-prj)}}
 function render(){
   $('mt').textContent=monthText(month);
   const f=$('flt').value,inM=items.filter(j=>j.date.slice(0,7)===month&&j.status!=='Cancelled');
-  $('how').textContent='How it works: write what you paid the CX driver and what you invoiced the customer, and add the delivery photo. Invoice to the customer − CX driver = left to split.';
+  $('how').textContent='How it works: write what you paid the CX driver and what you invoiced the customer, and add the delivery photo. Invoice to the customer − CX driver = left to split, shared between GMT and PRJ.';
   const S=k=>inM.reduce((t,j)=>t+(j[k]||0),0),tl=$('tiles');tl.textContent='';
   const tile=(t,v,c)=>{const b=el('div','tile');b.appendChild(el('span','',t));const x=el('b','',v);if(c)x.style.color=c;b.appendChild(x);tl.appendChild(b)};
-  tile('Jobs',String(inM.length));tile('Invoiced to customers',gbp(S('base')));tile('CX drivers',gbp(S('cost')));tile('Left to split',gbp(S('left')),'#2F6B0F');
+  tile('Jobs',String(inM.length));tile('Invoiced to customers',gbp(S('base')));tile('CX drivers',gbp(S('cost')));tile('Left to split',gbp(S('left')));tile('GMT gets',gbp(S('gmtPart')),'#1F6FEB');tile('PRJ gets',gbp(S('prjPart')),'#2F6B0F');
   const list=$('list');list.textContent='';
   const todo=items.filter(j=>j.status!=='Cancelled'&&!j.costByGmt);
   if(todo.length&&f!=='todo'){const tb=el('div','card');tb.style.cssText='border:2px solid #1F6FEB;background:#F1F6FF;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between';tb.appendChild(el('b','','✏️ '+todo.length+' job'+(todo.length>1?'s need':' needs')+' the CX driver cost'));const bb=el('button','btn g','Show them');bb.type='button';bb.onclick=()=>{$('flt').value='todo';render()};tb.appendChild(bb);list.appendChild(tb)}
@@ -157,7 +157,7 @@ function card(j){
   c.appendChild(top);
   const s0=split(j,j.cost,j.gmtInvNet);
   if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
-  const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left));sum.style.marginTop='6px';c.appendChild(sum);
+  const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left)+' → GMT '+gbp(s0.gmt)+' · PRJ '+gbp(s0.prj));sum.style.marginTop='6px';c.appendChild(sum);
   if(open!==j.id)return c;
   const g=el('div','grid');g.style.marginTop='8px';
   const fld=(lab,node,cls)=>{const w=el('div',cls||'');const l=el('label','',lab);w.append(l,node);g.appendChild(w);return node};
@@ -170,7 +170,7 @@ function card(j){
   const calc=el('div','calc');c.appendChild(calc);
   const upd=()=>{const cost=iC.value.trim()?num(iC.value):j.cost,net=iNet.value.trim()?num(iNet.value):0,s=split(j,cost,net);
     calc.textContent='';const ln=(x,cl)=>{const d=el('div',cl||'',x);calc.appendChild(d);return d};
-    ln('Invoice to customer: '+gbp(s.base));ln('CX driver: '+gbp(cost));const b=ln('Left to split: '+gbp(s.left));b.style.fontWeight='700';
+    ln('Invoice to customer: '+gbp(s.base));ln('CX driver: '+gbp(cost));ln('Left to split: '+gbp(s.left));const b1=ln('GMT gets ('+(100-s.sh)+'%): '+gbp(s.gmt));b1.style.fontWeight='700';const b2=ln('PRJ gets ('+s.sh+'%): '+gbp(s.prj));b2.style.fontWeight='700';
 
     if(net>0&&Math.abs(net-j.price)>0.005)ln('Your invoice ('+gbp(net)+') is different from the agreed price ('+gbp(j.price)+'). The split uses your invoice.','warn');
     if(s.left<0)ln('The driver cost is more than the invoice. Please check.','warn')};

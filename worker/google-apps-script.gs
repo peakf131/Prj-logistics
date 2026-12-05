@@ -3564,7 +3564,8 @@ function partnerSetPassword(d, by) {
 }
 function partnerRow(j) {
   return { id: j.id, date: j.date, customer: j.customer, from: j.from, to: j.to, custRef: j.custRef, partnerRef: j.partnerRef, status: j.status, notes: j.notes,
-    price: j.price, cost: j.cost, costByGmt: j.costByGmt, base: j.base, left: j.left,
+    price: j.price, cost: j.cost, costByGmt: j.costByGmt, base: j.base, left: j.left, share: j.share,
+    prjPart: Math.round(j.left * j.share) / 100, gmtPart: Math.round((j.left - Math.round(j.left * j.share) / 100) * 100) / 100,
     gmtInvNo: j.gmtInvNo, gmtInvNet: j.gmtInvNet, gmtInvVat: j.gmtInvVat, gmtNote: j.gmtNote, gmtUpdatedAt: j.gmtUpdatedAt,
     priceMismatch: j.priceMismatch, photos: j.photos, delivered: j.sentAt };
 }
