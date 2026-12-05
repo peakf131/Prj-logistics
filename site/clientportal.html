@@ -157,13 +157,12 @@ function card(j){
   c.appendChild(top);
   const s0=split(j,j.cost,j.gmtInvNet);
   if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
-  const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+(j.gmtInvNo?' ('+j.gmtInvNo+')':'')+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left));sum.style.marginTop='6px';c.appendChild(sum);
+  const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left));sum.style.marginTop='6px';c.appendChild(sum);
   if(open!==j.id)return c;
   const g=el('div','grid');g.style.marginTop='8px';
   const fld=(lab,node,cls)=>{const w=el('div',cls||'');const l=el('label','',lab);w.append(l,node);g.appendChild(w);return node};
   const inp=(v,ph,mode)=>{const i=el('input');i.value=v==null?'':v;if(ph)i.placeholder=ph;if(mode)i.inputMode=mode;return i};
   const iC=fld('CX driver £',inp(j.costByGmt?j.cost:'',String(j.cost),'decimal'));
-  const iNo=fld('Your invoice no.',inp(j.gmtInvNo,'e.g. GMT-1024'));
   const iNet=fld('Invoice to customer £',inp(j.gmtInvNet||j.price,String(j.price),'decimal'));
   const iSt=el('select');['Sent to GMT','Collected','Delivered'].forEach(s=>iSt.appendChild(new Option(s,s)));if(['Sent to GMT','Collected','Delivered'].includes(j.status))iSt.value=j.status;else{iSt.appendChild(new Option(j.status,j.status));iSt.value=j.status;iSt.disabled=true}fld('Job status',iSt);
   const iN=el('textarea');iN.rows=2;iN.maxLength=800;iN.placeholder='e.g. driver name / CX booking no., anything PRJ should know';iN.value=j.gmtNote;fld('Note for PRJ',iN,'w4');
@@ -182,7 +181,7 @@ function card(j){
   if(j.gmtUpdatedAt)ac.appendChild(el('span','sub','Last saved '+new Date(j.gmtUpdatedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
   c.appendChild(ac);
   sv.onclick=async()=>{er.textContent='';if(!iC.value.trim()){er.textContent='Write what the CX driver cost.';iC.focus();return}
-    sv.disabled=true;try{const d=await api({action:'partner_save',id:j.id,item:{cost:iC.value.trim(),invNo:iNo.value.trim(),invNet:iNet.value.trim(),note:iN.value.trim(),status:iSt.disabled?'':iSt.value}});
+    sv.disabled=true;try{const d=await api({action:'partner_save',id:j.id,item:{cost:iC.value.trim(),invNet:iNet.value.trim(),note:iN.value.trim(),status:iSt.disabled?'':iSt.value}});
       if(!d.ok){if(d.login){logout(d.message);return}er.textContent=d.message||'Not saved';sv.disabled=false;return}
       items=items.map(x=>x.id===j.id?d.item:x);open=null;toast('Saved. PRJ can see it now.');render()}catch(e){er.textContent='Could not connect. Try again.';sv.disabled=false}};
   return c}
