@@ -64,7 +64,7 @@ def page(slug,title,desc,h1,sub,body,schema):
     <p class="sub">{sub}</p>
 {body}
 </div></main>
-<footer><div class="wrap"><span>&copy; <span id="yr"></span> PRJ Logistics Ltd. Same-day courier, UK.</span><span><a href="index.html">Home</a> &middot; <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; <a href="courier-for-business.html">For business</a> &middot; <a href="courier-for-builders-merchants.html">Trade deliveries</a> &middot; <a href="courier-for-film-tv-production.html">Film &amp; TV</a> &middot; <a href="track.html">Track delivery</a> &middot; <a href="faq.html">FAQ</a> &middot; <a href="deliveries.html">Completed deliveries</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy policy</a></span></div></footer>
+<footer><div class="wrap"><span>&copy; <span id="yr"></span> PRJ Logistics Ltd. Same-day courier, UK.</span><span><a href="index.html">Home</a> &middot; <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; <a href="same-day-courier-bracknell.html">Bracknell</a> &middot; <a href="same-day-courier-slough.html">Slough</a> &middot; <a href="same-day-courier-maidenhead.html">Maidenhead</a> &middot; <a href="same-day-courier-newbury.html">Newbury</a> &middot; <a href="same-day-courier-basingstoke.html">Basingstoke</a> &middot; <a href="courier-for-business.html">For business</a> &middot; <a href="courier-for-builders-merchants.html">Trade deliveries</a> &middot; <a href="courier-for-film-tv-production.html">Film &amp; TV</a> &middot; <a href="track.html">Track delivery</a> &middot; <a href="faq.html">FAQ</a> &middot; <a href="deliveries.html">Completed deliveries</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy policy</a></span></div></footer>
 <script>document.getElementById('yr').textContent=new Date().getFullYear()</script>
 </body>
 </html>
@@ -339,3 +339,146 @@ page('courier-for-film-tv-production.html','Courier for film and TV productions 
      'Same-day van runs for film and TV productions around Reading and the Thames Valley: props, costume and kit to set. Photo proof, invoice terms.',
      'Courier for film and TV productions','Same-day runs for props, costume and kit, from suppliers and workshops straight to set.',
      film_body,service('Courier for film and TV productions',['Reading','Wokingham','Shinfield','Bray','Maidenhead','London'],'Same-day van courier for film and TV productions: props, costume, kit and materials from suppliers to studios and locations, with photo proof of delivery.'))
+
+# ---------------- Towns around Reading (each with its own local detail, not copies) ----------------
+TOWNS=[
+ dict(slug='same-day-courier-bracknell.html',town='Bracknell',county='Berkshire',
+  title='Same-day courier in Bracknell | PRJ Logistics Ltd',
+  desc='Same-day van courier in Bracknell, Binfield, Sandhurst and Crowthorne. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg.',
+  sub='Local same-day van deliveries from Bracknell, the industrial estates and the villages around, straight to the door.',
+  intro="Bracknell is about twelve miles from our base in Reading, so it is a regular part of our day, not a long detour for a national network. We collect from offices, print shops, trade counters and homes across the town and drive the load straight to where it needs to go, usually the same day.",
+  pcs=['RG12 Bracknell','RG42 Bracknell, Binfield, Warfield','RG45 Crowthorne','GU47 Sandhurst, Owlsmoor','SL5 Ascot','RG40 Wokingham'],
+  places="We regularly collect from the Western and Southern Industrial Areas, the business parks around the town and shops near The Lexicon. If your goods are ready at a trade counter or a loading bay, tell us the opening times and we will plan the collection around them.",
+  jobs=[('Print and display work','finished print jobs, banners and signs from Bracknell printers to customers and events, on deadline.'),
+        ('Parts for engineers and offices','equipment and spares to sites across the Thames Valley and London the same day.'),
+        ('Trade stock and pallets','from merchants and wholesalers to building sites. Our vans have no tail lift, so a forklift, or enough people to unload by hand, is needed at both ends.'),
+        ('Furniture and large items','bought locally or online that will not fit in a car.')],
+  routes='Typical runs from Bracknell go to London, Heathrow, Reading, Basingstoke, Southampton and the south coast, and up the M4 to Bristol.',
+  faq=[('Do you deliver from Bracknell to Hampshire and the south coast?','Yes. Runs to Basingstoke, Winchester, Southampton and Fareham are common for us. Tell us the address and we reply with the price and a delivery time.'),
+       ('Can you collect from a print shop or trade counter that closes early?','Yes. Give us the closing time when you ask for a price and we will plan the collection before it.')],
+  areas=['Bracknell','Binfield','Warfield','Crowthorne','Sandhurst','Ascot']),
+ dict(slug='same-day-courier-slough.html',town='Slough',county='Berkshire',
+  title='Same-day courier in Slough | PRJ Logistics Ltd',
+  desc='Same-day van courier in Slough, Langley, Burnham and Colnbrook, close to Heathrow. Clear price before we go, no VAT added, vans up to 1,100 kg.',
+  sub='Same-day van deliveries from Slough, the trading estate and the Heathrow side of Berkshire, straight to the door.',
+  intro="Slough is one of the busiest business areas in the Thames Valley, and a lot of what is made, stored or repaired there has to be somewhere else today. We collect across Slough and drive the load straight to the delivery address, with one van doing one job.",
+  pcs=['SL1 Slough, Burnham','SL2 Farnham Royal, Stoke Poges','SL3 Langley, Colnbrook, Datchet','SL4 Windsor, Eton','SL6 Maidenhead'],
+  places="We collect from units on Slough Trading Estate, warehouses towards Colnbrook and Poyle, offices in the town centre and homes across the SL postcodes. Many units have set loading times, so tell us yours when you ask for a price.",
+  jobs=[('Urgent parts and stock','from trading estate units to customers, other branches or production lines.'),
+        ('Airport and freight runs','to and from cargo agents around Heathrow, when a consignment has to make a flight or reach a customer the same day.'),
+        ('Pallets and boxed goods','from warehouses to shops and sites. Our vans have no tail lift, so a forklift, or enough people to unload by hand, is needed at both ends.'),
+        ('Office moves and equipment','IT kit, files and furniture between offices.')],
+  routes='From Slough we deliver across London and the M25, to Reading, Oxford and Milton Keynes, and down to the south coast or out to Bristol.',
+  faq=[('Do you go to Heathrow cargo agents?','Yes. Give us the agent name, the shed address and any booking reference, and we will deliver to the right door.'),
+       ('Can you collect from a unit on the trading estate?','Yes. Tell us the unit number, the gate or loading bay and the times it is open, and we plan the collection around them.')],
+  areas=['Slough','Langley','Burnham','Colnbrook','Datchet','Windsor']),
+ dict(slug='same-day-courier-maidenhead.html',town='Maidenhead',county='Berkshire',
+  title='Same-day courier in Maidenhead | PRJ Logistics Ltd',
+  desc='Same-day van courier in Maidenhead, Windsor, Cookham and Marlow. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg.',
+  sub='Same-day van deliveries from Maidenhead, Windsor and the towns along the Thames, straight to the door.',
+  intro="Maidenhead sits between Reading and London on the M4, which makes it an easy place for us to collect from on the way in either direction. We collect from offices, workshops, shops and homes and drive the load straight to the delivery address, usually the same day.",
+  pcs=['SL6 Maidenhead, Cookham, Bray, Taplow','SL4 Windsor','SL7 Marlow','SL8 Bourne End','RG10 Twyford, Wargrave'],
+  places="We collect from offices and business parks around Maidenhead, independent shops and makers in the town and along the river, and homes across the SL postcodes.",
+  jobs=[('Documents and contracts','that need to be signed or delivered in person today, in London or across the South East.'),
+        ('Equipment and stock','for offices, events and studios, including runs to the film and TV studios in the area. See our <a href="courier-for-film-tv-production.html">film and TV page</a>.'),
+        ('Furniture and finished pieces','from makers and shops to customers, loaded and secured with care.'),
+        ('Pallets and trade materials','to sites and shops. Our vans have no tail lift, so a forklift, or enough people to unload by hand, is needed at both ends.')],
+  routes='Typical runs from Maidenhead go into central London, to Heathrow and Gatwick, to Oxford and High Wycombe, and west to Reading, Newbury and Bristol.',
+  faq=[('Do you deliver into central London?','Yes. Tell us the full address and any loading or access details, and we include them in the plan. Any congestion or parking charges are agreed in the price before we go.'),
+       ('Can you do a collection in Windsor or Marlow?','Yes. Both are within our normal area. Give us both addresses and we reply with the price.')],
+  areas=['Maidenhead','Windsor','Cookham','Bray','Marlow','Taplow']),
+ dict(slug='same-day-courier-newbury.html',town='Newbury',county='Berkshire',
+  title='Same-day courier in Newbury | PRJ Logistics Ltd',
+  desc='Same-day van courier in Newbury, Thatcham and Hungerford. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg, up to 200 miles.',
+  sub='Same-day van deliveries from Newbury, Thatcham and West Berkshire, straight to the door.',
+  intro="Newbury is straight down the A4 and M4 from our base in Reading, so we cover West Berkshire every week. We collect from business parks, workshops, farms and homes and drive the load straight to the delivery address, with no depot and no transfers on the way.",
+  pcs=['RG14 Newbury','RG18 and RG19 Thatcham','RG17 Hungerford, Lambourn','RG20 villages around Newbury','RG7 Theale, Burghfield'],
+  places="We collect from business parks around Newbury and Thatcham, from rural businesses and estates where access needs planning, and from homes across West Berkshire. If the collection is down a farm track or at a site with gate times, tell us and we plan for it.",
+  jobs=[('Parts and equipment','for engineers, agricultural and motor businesses that need a part today, not next week.'),
+        ('Stock for shops and online sellers','to customers and warehouses across the South.'),
+        ('Pallets and trade materials','to sites and yards. Our vans have no tail lift, so a forklift, or enough people to unload by hand, is needed at both ends.'),
+        ('Furniture and antiques','between shops, auction rooms and homes, loaded and secured with care.')],
+  routes='From Newbury we deliver to Reading, Oxford, Swindon, Basingstoke and Southampton, east to London and Heathrow, and west to Bristol and Bath.',
+  faq=[('Do you cover villages and farms around Newbury?','Yes. Give us the postcode and any access details, such as gate codes or the best place for a van to stop.'),
+       ('Can you deliver from Newbury to London the same day?','Usually yes, if we can collect in good time. We tell you the delivery time together with the price, before you book.')],
+  areas=['Newbury','Thatcham','Hungerford','Lambourn','Theale']),
+ dict(slug='same-day-courier-basingstoke.html',town='Basingstoke',county='Hampshire',
+  title='Same-day courier in Basingstoke | PRJ Logistics Ltd',
+  desc='Same-day van courier in Basingstoke, Chineham and Tadley. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg, up to 200 miles.',
+  sub='Same-day van deliveries from Basingstoke and north Hampshire, straight to the door.',
+  intro="Basingstoke is about sixteen miles south of Reading on the A33, so north Hampshire is a normal part of our area. We collect from industrial estates, offices, shops and homes and drive the load straight to the delivery address, usually the same day.",
+  pcs=['RG21 Basingstoke town centre','RG22 Basingstoke south and west','RG23 Oakley, Kempshott','RG24 Chineham, Old Basing, Daneshill','RG26 Tadley','RG27 Hook'],
+  places="We collect from the industrial estates around Basingstoke such as Viables, Daneshill and Chineham, from offices in the town centre and from homes across the RG2x postcodes. If your site has loading bay times or a gatehouse, tell us when you ask for a price.",
+  jobs=[('Urgent parts and equipment','for engineers, manufacturers and offices across Hampshire, Berkshire and London.'),
+        ('Stock and orders','from warehouses to shops, customers and other branches the same day.'),
+        ('Pallets and trade materials','to building sites and yards. Our vans have no tail lift, so a forklift, or enough people to unload by hand, is needed at both ends.'),
+        ('Print, displays and event kit','to venues and exhibitions on deadline.')],
+  routes='From Basingstoke we deliver to Reading, Southampton, Winchester and Portsmouth, into London and to Heathrow, and along the M3 and M4.',
+  faq=[('Do you cover Hampshire as well as Berkshire?','Yes. North Hampshire, including Basingstoke, Hook and Tadley, is part of our regular area, and we deliver anywhere up to 200 miles away.'),
+       ('Can you deliver from Basingstoke to Southampton port or the south coast?','Yes. Tell us the exact address and any booking or gate details, and we reply with the price and a delivery time.')],
+  areas=['Basingstoke','Chineham','Old Basing','Tadley','Hook']),
+]
+def town_body(t):
+    T=t['town']
+    jobs=''.join(f"      <li><b>{a}:</b> {b}</li>\n" for a,b in t['jobs'])
+    faq=''.join(f"    <h3>{H.escape(q)}</h3>\n    <p>{a}</p>\n" for q,a in t['faq'])
+    pcs=''.join(f'<span>{H.escape(p)}</span>' for p in t['pcs'])
+    return f'''
+    <p>{t["intro"]}</p>
+    <p>Every job gets its own van and a clear price before we go. We are not VAT registered, so no VAT is added to the price you agree.</p>
+{cta(f'Need a same-day courier in {T}?','Tell us where to collect and where to deliver. We reply with a clear price.')}
+    <h2>Where we collect around {T}</h2>
+    <div class="pc">{pcs}</div>
+    <p>{t["places"]}</p>
+    <p>{t["routes"]} We deliver anywhere up to 200 miles away. Need something further? Ask and we will tell you straight away.</p>
+
+    <h2>Typical same-day jobs from {T}</h2>
+    <ul>
+{jobs}    </ul>
+
+    <h2>Our vans</h2>
+    <p>We run long wheelbase (LWB) and short wheelbase (SWB) vans, each taking up to approximately 1,100 kg. Tell us roughly what you are sending and how heavy it is, and we match the van to the load. A rough weight is fine.</p>
+
+    <h2>How booking works</h2>
+    <ol>
+      <li><b>Get a price</b> with the quote form on our home page, on WhatsApp or by phone. Collections run Monday to Friday, between 08:00 and 18:00.</li>
+      <li><b>Accept the price.</b> It is all-inclusive and agreed before we go. Businesses can ask to pay by invoice.</li>
+      <li><b>We collect and drive straight there.</b> One van, one load, no transfers on the way.</li>
+      <li><b>Proof of delivery.</b> We photograph the delivery and record who received it, and you can follow the job on our <a href="track.html">tracking page</a>.</li>
+    </ol>
+    <p>Bookings after 4pm can often still be collected, but same-day delivery is not guaranteed for late bookings. We will tell you honestly before you accept.</p>
+
+    <h2>Questions from {T} customers</h2>
+{faq}    <h3>Are my goods insured?</h3>
+    <p>Yes. We carry goods in transit and public liability insurance. <a href="insurance.html">Read about our insurance</a>.</p>
+    <p>Sending regularly from {T}? We agree rates and invoice terms for businesses, with payment within 7 days. See <a href="courier-for-business.html">courier services for business</a>.</p>
+{cta(f'Get your {T} courier price','Send us the collection and delivery address and we will reply with a clear price.')}
+    <div class="more">Nearby: <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; {" &middot; ".join(f'<a href="{o["slug"]}">{o["town"]}</a>' for o in TOWNS if o is not t)} &middot; <a href="faq.html">FAQs</a></div>
+'''
+for t in TOWNS:
+    page(t['slug'],t['title'],t['desc'],f"Same-day courier in {t['town']}",t['sub'],town_body(t),
+         service(f"Same-day courier in {t['town']}",t['areas'],f"Same-day van courier collecting across {t['town']} and {t['county']} and delivering up to 200 miles away, with the price confirmed before collection and no VAT added."))
+
+# ---------------- 404: a friendly page instead of the IONOS error (not indexed) ----------------
+nf_body=f'''
+    <p>The address you opened does not exist, or the page has moved. Everything you need is one click away:</p>
+{cta('Need something delivered today?','Tell us where to collect and where to deliver. We reply with a clear price.')}
+    <h2>Popular pages</h2>
+    <ul>
+      <li><a href="index.html#quote">Get a price for a same-day delivery</a></li>
+      <li><a href="track.html">Track a delivery</a> with your reference number</li>
+      <li><a href="faq.html">Questions about our service</a></li>
+      <li><a href="insurance.html">Insurance</a> and <a href="terms.html">terms</a></li>
+    </ul>
+    <h2>Areas we cover</h2>
+    <div class="pc"><a href="same-day-courier-reading.html">Reading</a> <a href="same-day-courier-wokingham.html">Wokingham</a> {" ".join(f'<a href="{t["slug"]}">{t["town"]}</a>' for t in TOWNS)}</div>
+'''
+page('404.html','Page not found | PRJ Logistics Ltd','This page does not exist. Get a price for a same-day courier, track a delivery or see the areas we cover.',
+     'Sorry, this page was not found','But we can still get your delivery moving today.',nf_body,
+     {"@context":"https://schema.org","@type":"WebPage","name":"Page not found"})
+s=open(SITE+'404.html').read()
+s=s.replace(re.search(r'<link rel="canonical"[^>]*>\n',s).group(0),'<meta name="robots" content="noindex">\n')
+s=s.replace('href="index.html','href="/index.html').replace('href="same-day','href="/same-day').replace('href="track.html','href="/track.html').replace('href="faq.html','href="/faq.html').replace('href="insurance.html','href="/insurance.html').replace('href="terms.html','href="/terms.html').replace('href="privacy.html','href="/privacy.html').replace('href="courier-for','href="/courier-for').replace('href="deliveries.html','href="/deliveries.html').replace('src="prj-logistics-logo.webp','src="/prj-logistics-logo.webp')
+s=re.sub(r'(href|src)="(?!https?:|/|#|tel:|mailto:|data:)([^"]+)"',r'\1="/\2"',s)
+s=s.replace('.pc span{','.pc a{background:#EEF2EC;border:1px solid #D9DFD6;border-radius:99px;padding:4px 12px;font-weight:600;font-size:.95rem;text-decoration:none}.pc span{')
+open(SITE+'404.html','w').write(s)
