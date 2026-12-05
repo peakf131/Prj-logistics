@@ -3598,7 +3598,7 @@ function handlePartner(d) {
     if (job.billing !== 'gmt') return { ok: false, message: 'Job not found. Refresh the list.' };
     const pics = Array.isArray(d.photos) ? d.photos.slice(0, 6) : [];
     if (!pics.length) return { ok: false, message: 'Add a photo first.' };
-    const sp = brokerSavePhotos(f, job, pics);
+    const sp = brokerSavePhotos(f, job, pics, d.kind === 'pod' ? 'pod' : 'parcel');
     if (sp.error) return { ok: false, message: sp.error };
     if (['New', 'Sent to GMT', 'Collected'].indexOf(job.status) >= 0) { f.sh.getRange(f.n, 10).setValue('Delivered'); f.r[9] = 'Delivered'; }
     f.sh.getRange(f.n, 16, 1, 2).setValues([[new Date(), 'GMT']]);
@@ -3688,15 +3688,15 @@ function brokerDelete(id) {
 /* new photos (JPEG, made small in the browser) are kept with the job; the email goes to the customer with them attached */
 /* delivery photos of a brokered job: named BRK-<ID>-Delivered-... so they can be found again and attached to the customer's email */
 function brokerPhotoRef(job) { return 'BRK-' + String(job.id).toUpperCase(); }
-function brokerSavePhotos(f, job, pics) {
+function brokerSavePhotos(f, job, pics, kind) {   // kind 'pod' = photo of the signed POD document, otherwise the delivered parcel
   const blobs = [], urls = job.photos.slice(), stamp = Utilities.formatDate(new Date(), 'Europe/London', 'yyyyMMdd-HHmm');
   for (let i = 0; i < pics.length; i++) {
     const b64 = String(pics[i] || '').replace(/^data:image\/\w+;base64,/, '');
     if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return { error: 'Photo ' + (i + 1) + ' could not be read.' };
     if (b64.length > 4000000) return { error: 'Photo ' + (i + 1) + ' is too big.' };
     if (urls.length >= 10) return { error: 'Up to 10 photos for one job.' };
-    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', brokerPhotoRef(job) + '-Delivered-' + stamp + '-' + (urls.length + 1) + '.jpg');
-    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl()); blobs.push(blob); } catch (e) { return { error: 'Could not save the photo.' }; }
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', brokerPhotoRef(job) + (kind === 'pod' ? '-POD-' : '-Delivered-') + stamp + '-' + (urls.length + 1) + '.jpg');
+    try { const file = getPodFolder().createFile(blob); urls.push(file.getUrl() + (kind === 'pod' ? '#pod' : '')); blobs.push(blob); } catch (e) { return { error: 'Could not save the photo.' }; }
   }
   f.sh.getRange(f.n, 13).setValue(urls.join(' '));
   f.r[12] = urls.join(' ');
@@ -3725,7 +3725,9 @@ function brokerPod(d, by) {
   if (job.custRef) rows.push(['Your reference', job.custRef]);
   if (job.jobNo) rows.push(['Our job no', String(job.jobNo)]);
   const table = '<table style="border-collapse:collapse;margin:12px 0;font-size:15px">' + rows.map(x => '<tr><td style="padding:4px 14px 4px 0;color:#5E6B7C;vertical-align:top">' + esc(x[0]) + '</td><td style="padding:4px 0"><b>' + esc(x[1]) + '</b></td></tr>').join('') + '</table>';
-  const links = !blobs.length ? '<p>Photos: ' + urls.map((u, i) => '<a href="' + esc(u) + '">photo ' + (i + 1) + '</a>').join(', ') + '</p>' : '<p>The proof of delivery photo' + (blobs.length > 1 ? 's are' : ' is') + ' attached to this email.</p>';
+  const nPod = blobs.filter(b => /-POD-/.test(b.getName())).length, nPar = blobs.length - nPod;
+  const what = [nPod ? 'the signed proof of delivery' : '', nPar ? (nPar > 1 ? 'photos' : 'a photo') + ' of the delivered goods' : ''].filter(Boolean).join(' and ');
+  const links = !blobs.length ? '<p>Photos: ' + urls.map((u, i) => '<a href="' + esc(u) + '">photo ' + (i + 1) + '</a>').join(', ') + '</p>' : '<p>Attached to this email: ' + what + '.</p>';
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0E1726;max-width:560px">' +
     '<h2 style="margin:0 0 8px">Your delivery is complete</h2>' + (first ? '<p>Hello ' + esc(first) + ',</p>' : '<p>Hello,</p>') +
     '<p>Your consignment' + esc(refTxt) + ' has been delivered.</p>' + table + (note ? '<p>' + esc(note).replace(/\n/g, '<br>') + '</p>' : '') + links +
