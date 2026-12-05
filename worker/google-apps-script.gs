@@ -3473,7 +3473,7 @@ const BROKER_STATUS = ['New', 'Sent to GMT', 'Collected', 'Delivered', 'Invoiced
 function brokerSheet() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName('Broker');
-  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %', 'Billing', 'Our share %', 'GMT invoice no', 'GMT invoice net', 'GMT invoice VAT', 'Customer paid GMT', 'GMT paid us', 'GMT note', 'GMT updated', 'Driver cost from GMT']); }
+  if (!sh) { sh = ss.insertSheet('Broker'); sh.appendRow(['ID', 'Date', 'Customer', 'Email', 'Phone', 'From', 'To', 'Price', 'GMT cost', 'Status', 'Notes', 'GMT ref', 'Photos', 'Sent', 'Added', 'Updated', 'By', 'Customer ref', 'Partner', 'VAT', 'GMT VAT', 'Flat rate %', 'Billing', 'Our share %', 'GMT invoice no', 'GMT invoice net', 'GMT invoice VAT', 'Customer paid GMT', 'GMT paid us', 'GMT note', 'GMT updated', 'Driver cost from GMT', 'Job no']); }
   return sh;
 }
 function brokerRow(r) {
@@ -3495,14 +3495,21 @@ function brokerRow(r) {
     hmrc = vat === 'standard' ? r2(pv - cv) : vat === 'flat' ? r2(pg * flat / 100) : 0;
     comm = vat === 'standard' ? r2(price - cost) : vat === 'flat' ? r2(pg - hmrc - cg) : r2(price - cg);
   }
-  return { billing: billing, share: share, base: base, left: r2(base - cost), gmtShare: billing === 'gmt' ? r2(base - cost - inv) : 0,
+  return { jobNo: Number(r[32]) || 0, billing: billing, share: share, base: base, left: r2(base - cost), gmtShare: billing === 'gmt' ? r2(base - cost - inv) : 0,
     gmtInvNo: String(r[24] || ''), gmtInvNet: gmtInvNet, gmtInvVat: Number(r[26]) || 0, custPaid: String(r[27] || ''), paidUs: String(r[28] || ''), gmtNote: String(r[29] || ''),
     gmtUpdatedAt: r[30] instanceof Date ? r[30].toISOString() : String(r[30] || ''), costByGmt: String(r[31]) === 'yes', priceMismatch: gmtInvNet > 0 && Math.abs(gmtInvNet - price) > 0.005, invoiceGmt: inv, invoiceGmtVat: invVat, invoiceGmtGross: r2(inv + invVat), vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
     price: price, cost: cost, commission: comm, status: String(r[9] || 'New'), notes: String(r[10] || ''), partnerRef: String(r[11] || ''),
     photos: String(r[12] || '').split(' ').filter(Boolean), sentAt: iso(r[13]), addedAt: iso(r[14]), updatedAt: iso(r[15]), by: String(r[16] || ''), custRef: String(r[17] || ''), partner: String(r[18] || 'GMT') };
 }
+function brokerNextNo(rows) { return Math.max(1000, ...rows.map(r => Number(r[32]) || 0)) + 1; }
 function brokerList() {
-  return brokerSheet().getDataRange().getValues().slice(1).filter(r => r[0]).map(brokerRow)
+  const sh = brokerSheet(), all = sh.getDataRange().getValues(), rows = all.slice(1);
+  // older jobs saved before job numbers existed get one now, oldest first
+  const missing = rows.map((r, i) => ({ r: r, n: i + 2 })).filter(x => x.r[0] && !(Number(x.r[32]) > 0))
+    .sort((a, b) => String(a.r[14] instanceof Date ? a.r[14].toISOString() : a.r[14]).localeCompare(String(b.r[14] instanceof Date ? b.r[14].toISOString() : b.r[14])));
+  let next = brokerNextNo(rows);
+  missing.forEach(x => { while (x.r.length < 33) x.r.push(''); x.r[32] = next; sh.getRange(x.n, 33).setValue(next); next++; });
+  return rows.filter(r => r[0]).map(brokerRow)
     .sort((a, b) => (b.date + b.addedAt).localeCompare(a.date + a.addedAt));
 }
 /* customers we already know (earlier GMT jobs, regular clients, saved companies, business bookings): the "GMT jobs" form suggests them */
@@ -3563,7 +3570,7 @@ function partnerSetPassword(d, by) {
   return { ok: true, set: true };
 }
 function partnerRow(j) {
-  return { id: j.id, date: j.date, customer: j.customer, from: j.from, to: j.to, custRef: j.custRef, partnerRef: j.partnerRef, status: j.status, notes: j.notes,
+  return { id: j.id, jobNo: j.jobNo, date: j.date, customer: j.customer, from: j.from, to: j.to, custRef: j.custRef, partnerRef: j.partnerRef, status: j.status, notes: j.notes,
     price: j.price, cost: j.cost, costByGmt: j.costByGmt, base: j.base, left: j.left, share: j.share,
     prjPart: Math.round(j.left * j.share) / 100, gmtPart: Math.round((j.left - Math.round(j.left * j.share) / 100) * 100) / 100,
     gmtInvNo: j.gmtInvNo, gmtInvNet: j.gmtInvNet, gmtInvVat: j.gmtInvVat, gmtNote: j.gmtNote, gmtUpdatedAt: j.gmtUpdatedAt,
@@ -3653,7 +3660,7 @@ function brokerSave(d, by) {
     f.sh.getRange(f.n, 1, 1, 24).setValues([r]);
     return { ok: true, item: brokerRow(r.concat(f.r.slice(24))) };
   }
-  const r = [Utilities.getUuid().replace(/-/g, '').slice(0, 10)].concat(vals, ['', '', now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals);
+  const r = [Utilities.getUuid().replace(/-/g, '').slice(0, 10)].concat(vals, ['', '', now, now, by, safeCell(cleanText(it.custRef, 60)), safeCell(cleanText(it.partner, 40) || 'GMT')]).concat(vatVals, ['', '', '', '', '', '', '', '', brokerNextNo(brokerSheet().getDataRange().getValues().slice(1))]);
   brokerSheet().appendRow(r);
   return { ok: true, item: brokerRow(r) };
 }
@@ -3711,6 +3718,7 @@ function brokerPod(d, by) {
   if (when) rows.push(['Delivered', when]);
   if (recv) rows.push(['Received by', recv]);
   if (job.custRef) rows.push(['Your reference', job.custRef]);
+  if (job.jobNo) rows.push(['Our job no', String(job.jobNo)]);
   const table = '<table style="border-collapse:collapse;margin:12px 0;font-size:15px">' + rows.map(x => '<tr><td style="padding:4px 14px 4px 0;color:#5E6B7C;vertical-align:top">' + esc(x[0]) + '</td><td style="padding:4px 0"><b>' + esc(x[1]) + '</b></td></tr>').join('') + '</table>';
   const links = !blobs.length ? '<p>Photos: ' + urls.map((u, i) => '<a href="' + esc(u) + '">photo ' + (i + 1) + '</a>').join(', ') + '</p>' : '<p>The proof of delivery photo' + (blobs.length > 1 ? 's are' : ' is') + ' attached to this email.</p>';
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0E1726;max-width:560px">' +

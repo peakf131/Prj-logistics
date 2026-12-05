@@ -126,7 +126,7 @@ async function addPhotos(j,files){const list=[...files].filter(f=>/^image\//.tes
     items=items.map(x=>x.id===j.id?d.item:x);toast('📷 Photo saved. PRJ will send it to the customer.');render()}catch(e){toast('Could not upload. Try again.',true)}}
 document.addEventListener('paste',e=>{if(!open)return;const j=items.find(x=>x.id===open);const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(j&&fs.length){e.preventDefault();addPhotos(j,fs)}});
 /* the job as plain text, ready to paste to a CX driver or into a booking */
-function jobText(j){return ['Collection: '+j.from,'Delivery: '+j.to,'Date: '+dayText(j.date),j.custRef?'Customer ref: '+j.custRef:'',j.notes?'Notes: '+j.notes:''].filter(Boolean).join('\n')}
+function jobText(j){return [j.jobNo?'Job no: '+j.jobNo:'','Collection: '+j.from,'Delivery: '+j.to,'Date: '+dayText(j.date),j.custRef?'Customer ref: '+j.custRef:'',j.notes?'Notes: '+j.notes:''].filter(Boolean).join('\n')}
 async function copyText(s,ta){try{await navigator.clipboard.writeText(s);toast('📋 Copied. Paste it wherever you need it.')}catch(e){if(ta){ta.focus();ta.select();try{document.execCommand('copy');toast('📋 Copied.')}catch(x){toast('Select the text and copy it.',true)}}}}
 function todayBtn(i){const b=el('button','btn o','Today');b.type='button';b.style.cssText='padding:4px 10px;margin-top:6px;font-size:.85rem';b.onclick=()=>{i.value=today()};return b}
 function split(j,cost,net){const base=net>0?net:j.price,left=r2(base-cost),sh=j.share==null?50:j.share,prj=r2(left*sh/100);return{base,left,sh,prj,gmt:r2(left-prj)}}
@@ -146,7 +146,7 @@ function render(){
 function card(j){
   const c=el('div','card job'+(missing(j)?' todo':' done'));
   const top=el('div','jt'),t=el('div');
-  const h=el('b','',j.customer+(j.custRef?' · ref '+j.custRef:''));t.appendChild(h);
+  const h=el('b','',(j.jobNo?'No. '+j.jobNo+' · ':'')+j.customer+(j.custRef?' · ref '+j.custRef:''));t.appendChild(h);
   {const S={'New':['#EEF1F5','#46566B'],'Sent to GMT':['#E6EFFF','#1F4FB8'],'Collected':['#FFF4D6','#8A5A00'],'Delivered':['#E8F5DA','#2F6B0F'],'Invoiced':['#F1E8FA','#6A2F9E'],'Paid':['#DDF3EE','#0E6B58'],'Cancelled':['#FDE7E5','#B42318']}[j.status]||['#EEF1F5','#46566B'];const sp=el('span','pill',j.status);sp.style.background=S[0];sp.style.color=S[1];h.appendChild(sp)}
   t.appendChild(el('div','',j.from+'  →  '+j.to));
   t.appendChild(el('div','sub',dayText(j.date)+' · agreed price '+gbp(j.price)+(j.partnerRef?' · GMT ref '+j.partnerRef:'')));

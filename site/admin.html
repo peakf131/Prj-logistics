@@ -1436,7 +1436,7 @@ function bkCalc(p,c,vat,cv,fr,bill,sh){const r2=n=>Math.round(n*100)/100;
   if(bill==='gmt'){const pv=r2(p*.2),left=r2(p-c),gmtHalf=r2(left*(100-sh)/100),inv=r2(left*sh/100),iv=vat==='none'?0:r2(inv*.2),h=vat==='standard'?iv:vat==='flat'?r2((inv+iv)*fr/100):0;return{pv,pg:r2(p+pv),cvv:0,cg:c,left,gmtHalf,inv,iv,ig:r2(inv+iv),h,comm:vat==='flat'?r2(inv+iv-h):inv}}
   const pv=vat==='none'?0:r2(p*.2),cvv=cv?r2(c*.2):0,pg=r2(p+pv),cg=r2(c+cvv),h=vat==='standard'?r2(pv-cvv):vat==='flat'?r2(pg*fr/100):0;
   return{pv,cvv,pg,cg,h,comm:vat==='standard'?r2(p-c):vat==='flat'?r2(pg-h-cg):r2(p-cg)}}
-function bkGmtText(x){return 'Collection: '+x.from+'\nDelivery: '+x.to+'\nDate: '+diaDayLabel(x.date)+(x.custRef?'\nCustomer ref: '+x.custRef:'')+(x.notes?'\nNotes: '+x.notes:'')}
+function bkGmtText(x){return (x.jobNo?'Job no: '+x.jobNo+'\n':'')+'Collection: '+x.from+'\nDelivery: '+x.to+'\nDate: '+diaDayLabel(x.date)+(x.custRef?'\nCustomer ref: '+x.custRef:'')+(x.notes?'\nNotes: '+x.notes:'')}
 function renderBroker(){
   const list=$('list');list.textContent='';
   if(!bkMonth)bkMonth=new Date().toISOString().slice(0,7);
@@ -1467,7 +1467,7 @@ function renderBroker(){
   const q=bkQ.trim().toLowerCase();
   // open jobs from any month first, then the rest of this month
   const open=bkItems.filter(x=>['New','Sent to GMT','Collected'].includes(x.status));
-  const rows=(q?bkItems.filter(x=>[x.customer,x.email,x.from,x.to,x.custRef,x.partnerRef,x.notes].join(' ').toLowerCase().includes(q)):open.concat(bkItems.filter(x=>x.date.slice(0,7)===bkMonth&&!open.includes(x))));
+  const rows=(q?bkItems.filter(x=>[x.jobNo,x.customer,x.email,x.from,x.to,x.custRef,x.partnerRef,x.notes].join(' ').toLowerCase().includes(q)):open.concat(bkItems.filter(x=>x.date.slice(0,7)===bkMonth&&!open.includes(x))));
   if(!rows.length){list.appendChild(el('div','empty',q?'Nothing found.':'No GMT jobs this month. Press “➕ New job” when a customer emails a collection.'));return}
   rows.forEach(x=>list.appendChild(bkCard(x)))}
 function bkForm(ed){
@@ -1555,7 +1555,7 @@ function bkCard(x){
   const c=el('div','obox');c.style.borderLeft='5px solid '+(BK_COL[x.status]||'#6B7A90');
   const top=el('div');top.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start';
   const t=el('div');t.style.flex='1 1 260px';
-  t.appendChild(el('b','',x.customer+(x.custRef?' · ref '+x.custRef:'')));
+  t.appendChild(el('b','',(x.jobNo?'No. '+x.jobNo+' · ':'')+x.customer+(x.custRef?' · ref '+x.custRef:'')));
   t.appendChild(el('div','',x.from+'  →  '+x.to));
   t.appendChild(el('div','sub',diaDayLabel(x.date)+(x.partnerRef?' · GMT '+x.partnerRef:'')+(x.email?' · '+x.email:' · no email')+(x.phone?' · '+x.phone:'')));
   const money=x.billing==='gmt'?el('div','sub','Customer '+gbp(x.base)+' − CX driver '+gbp(x.cost)+' = '+gbp(x.left)+', our '+x.share+'% · we invoice GMT '+gbp(x.invoiceGmtGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = '):el('div','sub','Customer '+gbp(x.priceGross)+(x.priceVat?' (incl. VAT '+gbp(x.priceVat)+')':' (no VAT)')+' − GMT '+gbp(x.costGross)+(x.vatToHmrc?' − VAT to HMRC '+gbp(x.vatToHmrc):'')+' = ');const mb=el('b','',gbp(x.commission));mb.style.color=x.commission<0?'#B42318':'#2F6B0F';money.appendChild(mb);t.appendChild(money);
