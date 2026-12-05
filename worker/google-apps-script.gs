@@ -3481,7 +3481,7 @@ function brokerRow(r) {
   const d = r[1] instanceof Date ? Utilities.formatDate(r[1], 'Europe/London', 'yyyy-MM-dd') : String(r[1] || '');
   const price = Number(r[7]) || 0, cost = Number(r[8]) || 0, r2 = n => Math.round(n * 100) / 100;
   const vat = ['none', 'standard', 'flat'].indexOf(String(r[19])) >= 0 ? String(r[19]) : 'none', costVatOn = String(r[20]) === 'yes', flat = Number(r[21]) || 0;
-  const gmtInvNet = Number(r[25]) || 0, base = gmtInvNet > 0 ? gmtInvNet : price;   // GMT's real invoice to the customer, once they write it
+  const gmtInvNet = Number(r[25]) || 0, base = price;   // the invoice price is set by PRJ in the admin panel; GMT only writes the CX driver cost
   const billing = String(r[22]) === 'gmt' ? 'gmt' : 'us', share = String(r[23]) === '' ? 100 : Number(r[23]);
   let pv, cv, pg, cg, hmrc, comm, inv = 0, invVat = 0;
   if (billing === 'gmt') {   // GMT invoices our customer (price + VAT), keeps its cost, we invoice GMT the difference
@@ -3497,7 +3497,7 @@ function brokerRow(r) {
   }
   return { jobNo: Number(r[32]) || 0, billing: billing, share: share, base: base, left: r2(base - cost), gmtShare: billing === 'gmt' ? r2(base - cost - inv) : 0,
     gmtInvNo: String(r[24] || ''), gmtInvNet: gmtInvNet, gmtInvVat: Number(r[26]) || 0, custPaid: String(r[27] || ''), paidUs: String(r[28] || ''), gmtNote: String(r[29] || ''),
-    gmtUpdatedAt: r[30] instanceof Date ? r[30].toISOString() : String(r[30] || ''), costByGmt: String(r[31]) === 'yes', priceMismatch: gmtInvNet > 0 && Math.abs(gmtInvNet - price) > 0.005, invoiceGmt: inv, invoiceGmtVat: invVat, invoiceGmtGross: r2(inv + invVat), vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
+    gmtUpdatedAt: r[30] instanceof Date ? r[30].toISOString() : String(r[30] || ''), costByGmt: String(r[31]) === 'yes', priceMismatch: false, invoiceGmt: inv, invoiceGmtVat: invVat, invoiceGmtGross: r2(inv + invVat), vat: vat, costVatOn: costVatOn, flatRate: flat, priceVat: pv, priceGross: pg, costVat: cv, costGross: cg, vatToHmrc: hmrc, id: String(r[0]), date: d, customer: String(r[2] || ''), email: String(r[3] || ''), phone: String(r[4] || ''), from: String(r[5] || ''), to: String(r[6] || ''),
     price: price, cost: cost, commission: comm, status: String(r[9] || 'New'), notes: String(r[10] || ''), partnerRef: String(r[11] || ''),
     photos: String(r[12] || '').split(' ').filter(Boolean), sentAt: iso(r[13]), addedAt: iso(r[14]), updatedAt: iso(r[15]), by: String(r[16] || ''), custRef: String(r[17] || ''), partner: String(r[18] || 'GMT') };
 }
@@ -3610,7 +3610,7 @@ function handlePartner(d) {
     const job = brokerRow(f.r);
     if (job.billing !== 'gmt') return { ok: false, message: 'Job not found. Refresh the list.' };
     const it = d.item || {}, num = v => String(v == null ? '' : v).trim() === '' ? '' : priceNum(v), day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
-    const cost = num(it.cost), net = num(it.invNet);
+    const cost = num(it.cost), net = '';   // GMT cannot change the invoice price
     if ((cost !== '' && cost > 100000) || (net !== '' && net > 100000)) return { ok: false, message: 'Check the amounts.' };
     const vat = num(it.invVat) === '' ? 0 : num(it.invVat);   // amounts in the portal are without VAT
     if (cost !== '') { f.sh.getRange(f.n, 9).setValue(cost); f.r[8] = cost; }
