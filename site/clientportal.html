@@ -163,10 +163,10 @@ function card(j){
   if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
   const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left)+' → GMT '+gbp(s0.gmt)+' · PRJ '+gbp(s0.prj));sum.style.marginTop='6px';c.appendChild(sum);
   if(open!==j.id)return c;
-  const jb=el('div');jb.style.cssText='margin-top:12px;background:#F7F9F6;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px';
+  const jb=el('div');jb.style.cssText='margin-top:14px;background:#F7F9F6;border:1.5px dashed var(--line);border-radius:14px;padding:14px 16px';
   const jl=el('div');jl.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px';jl.appendChild(el('b','','Job details for the driver'));
-  const ta=el('textarea');ta.readOnly=true;ta.value=jobText(j);ta.rows=ta.value.split('\n').length;ta.style.cssText='font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#fff;resize:none';ta.onfocus=()=>ta.select();
-  const cp=el('button','btn g','📋 Copy');cp.type='button';cp.style.padding='6px 14px';cp.onclick=()=>copyText(ta.value,ta);jl.appendChild(cp);
+  const ta=el('textarea');ta.readOnly=true;ta.value=jobText(j);ta.rows=ta.value.split('\n').length+2;ta.style.cssText='font:17px/1.7 ui-monospace,Menlo,Consolas,monospace;background:#fff;resize:vertical;padding:14px 16px;min-height:190px';ta.onfocus=()=>ta.select();
+  const cp=el('button','btn g','📋 Copy');cp.type='button';cp.style.padding='10px 20px';cp.onclick=()=>copyText(ta.value,ta);jl.appendChild(cp);
   jb.append(jl,ta);c.appendChild(jb);
   const g=el('div','grid');g.style.marginTop='8px';
   const fld=(lab,node,cls)=>{const w=el('div',cls||'');const l=el('label','',lab);w.append(l,node);g.appendChild(w);return node};
