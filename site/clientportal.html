@@ -147,9 +147,9 @@ function card(j){
   const c=el('div','card job'+(missing(j)?' todo':' done'));
   const top=el('div','jt'),t=el('div');
   const h=el('b','',j.customer+(j.custRef?' · ref '+j.custRef:''));t.appendChild(h);
-  h.appendChild(missing(j)?el('span','pill','to fill in'):el('span','pill ok','done'));
+  {const S={'New':['#EEF1F5','#46566B'],'Sent to GMT':['#E6EFFF','#1F4FB8'],'Collected':['#FFF4D6','#8A5A00'],'Delivered':['#E8F5DA','#2F6B0F'],'Invoiced':['#F1E8FA','#6A2F9E'],'Paid':['#DDF3EE','#0E6B58'],'Cancelled':['#FDE7E5','#B42318']}[j.status]||['#EEF1F5','#46566B'];const sp=el('span','pill',j.status);sp.style.background=S[0];sp.style.color=S[1];h.appendChild(sp)}
   t.appendChild(el('div','',j.from+'  →  '+j.to));
-  t.appendChild(el('div','sub',dayText(j.date)+' · agreed price '+gbp(j.price)+(j.partnerRef?' · GMT ref '+j.partnerRef:'')+' · '+j.status));
+  t.appendChild(el('div','sub',dayText(j.date)+' · agreed price '+gbp(j.price)+(j.partnerRef?' · GMT ref '+j.partnerRef:'')));
   if(j.notes){const n=el('div','sub',j.notes);n.style.whiteSpace='pre-wrap';t.appendChild(n)}
   top.appendChild(t);
   const bw=el('div');bw.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
