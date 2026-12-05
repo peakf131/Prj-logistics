@@ -3604,7 +3604,7 @@ function handlePartner(d) {
     const it = d.item || {}, num = v => String(v == null ? '' : v).trim() === '' ? '' : priceNum(v), day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
     const cost = num(it.cost), net = num(it.invNet);
     if ((cost !== '' && cost > 100000) || (net !== '' && net > 100000)) return { ok: false, message: 'Check the amounts.' };
-    let vat = num(it.invVat); if (vat === '' && net !== '') vat = Math.round(net * 20) / 100;
+    const vat = num(it.invVat) === '' ? 0 : num(it.invVat);   // amounts in the portal are without VAT
     if (cost !== '') { f.sh.getRange(f.n, 9).setValue(cost); f.r[8] = cost; }
     const keep = (k, i, v) => it[k] === undefined ? (f.r[i] == null ? '' : f.r[i]) : v;   // fields not sent are kept
     const vals = [keep('invNo', 24, safeCell(cleanText(it.invNo, 40))), keep('invNet', 25, net), keep('invNet', 26, vat), keep('custPaid', 27, day(it.custPaid)), keep('paidUs', 28, day(it.paidUs)),
