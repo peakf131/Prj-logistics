@@ -125,6 +125,9 @@ async function addPhotos(j,files){const list=[...files].filter(f=>/^image\//.tes
     const d=await api({action:'partner_photo',id:j.id,photos:pics});if(!d.ok){if(d.login){logout(d.message);return}toast(d.message||'Not saved',true);return}
     items=items.map(x=>x.id===j.id?d.item:x);toast('📷 Photo saved. PRJ will send it to the customer.');render()}catch(e){toast('Could not upload. Try again.',true)}}
 document.addEventListener('paste',e=>{if(!open)return;const j=items.find(x=>x.id===open);const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile());if(j&&fs.length){e.preventDefault();addPhotos(j,fs)}});
+/* the job as plain text, ready to paste to a CX driver or into a booking */
+function jobText(j){return ['Collection: '+j.from,'Delivery: '+j.to,'Date: '+dayText(j.date),j.custRef?'Customer ref: '+j.custRef:'',j.notes?'Notes: '+j.notes:''].filter(Boolean).join('\n')}
+async function copyText(s,ta){try{await navigator.clipboard.writeText(s);toast('📋 Copied. Paste it wherever you need it.')}catch(e){if(ta){ta.focus();ta.select();try{document.execCommand('copy');toast('📋 Copied.')}catch(x){toast('Select the text and copy it.',true)}}}}
 function todayBtn(i){const b=el('button','btn o','Today');b.type='button';b.style.cssText='padding:4px 10px;margin-top:6px;font-size:.85rem';b.onclick=()=>{i.value=today()};return b}
 function split(j,cost,net){const base=net>0?net:j.price,left=r2(base-cost),sh=j.share==null?50:j.share,prj=r2(left*sh/100);return{base,left,sh,prj,gmt:r2(left-prj)}}
 function render(){
@@ -153,12 +156,18 @@ function card(j){
   const fi=el('input');fi.type='file';fi.accept='image/*';fi.multiple=true;fi.hidden=true;fi.onchange=()=>addPhotos(j,fi.files);
   const pb=el('button','btn o',j.photos&&j.photos.length?'📷 Add another photo':'📷 Add delivery photo');pb.type='button';pb.onclick=()=>fi.click();
   const ob=el('button','btn '+(open===j.id?'o':'g'),open===j.id?'Close':'Fill in / view');ob.type='button';ob.onclick=()=>{open=open===j.id?null:j.id;render()};
-  bw.append(pb,ob,fi);top.appendChild(bw);
+  const cb=el('button','btn o','📋 Copy job');cb.type='button';cb.onclick=()=>copyText(jobText(j));
+  bw.append(cb,pb,ob,fi);top.appendChild(bw);
   c.appendChild(top);
   const s0=split(j,j.cost,j.gmtInvNet);
   if(j.photos&&j.photos.length&&open!==j.id){const ph=el('div','photos');ph.style.marginTop='8px';j.photos.forEach((u,i)=>{const a=el('a');a.href=u;a.target='_blank';a.rel='noopener';const im=el('img');im.src=u;im.alt='Delivery photo '+(i+1);a.appendChild(im);ph.appendChild(a)});ph.appendChild(el('span','sub',j.delivered?' ✔ sent to the customer by PRJ':' ✔ PRJ will send it to the customer'));c.appendChild(ph)}
   const sum=el('div','sub',missing(j)?'Waiting for the CX driver cost':'Invoice '+gbp(s0.base)+' · CX driver '+gbp(j.cost)+' · left to split '+gbp(s0.left)+' → GMT '+gbp(s0.gmt)+' · PRJ '+gbp(s0.prj));sum.style.marginTop='6px';c.appendChild(sum);
   if(open!==j.id)return c;
+  const jb=el('div');jb.style.cssText='margin-top:12px;background:#F7F9F6;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px';
+  const jl=el('div');jl.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px';jl.appendChild(el('b','','Job details for the driver'));
+  const ta=el('textarea');ta.readOnly=true;ta.value=jobText(j);ta.rows=ta.value.split('\n').length;ta.style.cssText='font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#fff;resize:none';ta.onfocus=()=>ta.select();
+  const cp=el('button','btn g','📋 Copy');cp.type='button';cp.style.padding='6px 14px';cp.onclick=()=>copyText(ta.value,ta);jl.appendChild(cp);
+  jb.append(jl,ta);c.appendChild(jb);
   const g=el('div','grid');g.style.marginTop='8px';
   const fld=(lab,node,cls)=>{const w=el('div',cls||'');const l=el('label','',lab);w.append(l,node);g.appendChild(w);return node};
   const inp=(v,ph,mode)=>{const i=el('input');i.value=v==null?'':v;if(ph)i.placeholder=ph;if(mode)i.inputMode=mode;return i};
