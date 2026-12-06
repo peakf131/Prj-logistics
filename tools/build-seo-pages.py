@@ -64,7 +64,7 @@ def page(slug,title,desc,h1,sub,body,schema):
     <p class="sub">{sub}</p>
 {body}
 </div></main>
-<footer><div class="wrap"><span>&copy; <span id="yr"></span> PRJ Logistics Ltd. Same-day courier, UK.</span><span><a href="index.html">Home</a> &middot; <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; <a href="same-day-courier-bracknell.html">Bracknell</a> &middot; <a href="same-day-courier-slough.html">Slough</a> &middot; <a href="same-day-courier-maidenhead.html">Maidenhead</a> &middot; <a href="same-day-courier-newbury.html">Newbury</a> &middot; <a href="same-day-courier-basingstoke.html">Basingstoke</a> &middot; <a href="courier-for-business.html">For business</a> &middot; <a href="courier-for-builders-merchants.html">Trade deliveries</a> &middot; <a href="courier-for-film-tv-production.html">Film &amp; TV</a> &middot; <a href="track.html">Track delivery</a> &middot; <a href="faq.html">FAQ</a> &middot; <a href="deliveries.html">Completed deliveries</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy policy</a></span></div></footer>
+<footer><div class="wrap"><span>&copy; <span id="yr"></span> PRJ Logistics Ltd. Same-day courier, UK.</span><span><a href="index.html">Home</a> &middot; <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; <a href="same-day-courier-bracknell.html">Bracknell</a> &middot; <a href="same-day-courier-slough.html">Slough</a> &middot; <a href="same-day-courier-maidenhead.html">Maidenhead</a> &middot; <a href="same-day-courier-newbury.html">Newbury</a> &middot; <a href="same-day-courier-basingstoke.html">Basingstoke</a> &middot; <a href="industries.html">Industries</a> &middot; <a href="courier-for-business.html">For business</a> &middot; <a href="courier-for-builders-merchants.html">Trade deliveries</a> &middot; <a href="courier-for-film-tv-production.html">Film &amp; TV</a> &middot; <a href="track.html">Track delivery</a> &middot; <a href="faq.html">FAQ</a> &middot; <a href="deliveries.html">Completed deliveries</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="privacy.html">Privacy policy</a></span></div></footer>
 <script>document.getElementById('yr').textContent=new Date().getFullYear()</script>
 </body>
 </html>
@@ -482,3 +482,37 @@ s=s.replace('href="index.html','href="/index.html').replace('href="same-day','hr
 s=re.sub(r'(href|src)="(?!https?:|/|#|tel:|mailto:|data:)([^"]+)"',r'\1="/\2"',s)
 s=s.replace('.pc span{','.pc a{background:#EEF2EC;border:1px solid #D9DFD6;border-radius:99px;padding:4px 12px;font-weight:600;font-size:.95rem;text-decoration:none}.pc span{')
 open(SITE+'404.html','w').write(s)
+
+# ---------------- Industries hub: every sector we deliver for, linking to the detailed pages ----------------
+IND=[
+ ('Builders merchants and trade','courier-for-builders-merchants.html','Materials, fixings, tools and part-loads from merchants and trade counters straight to site, when the job cannot wait for the next scheduled drop.'),
+ ('Film, TV and events','courier-for-film-tv-production.html','Props, kit, costumes and equipment between studios, locations, hire houses and venues, on the production\'s schedule.'),
+ ('Print, signage and display',None,'Finished print jobs, banners, signs and exhibition stands from printers to customers and events, on deadline.'),
+ ('Offices and professional services','courier-for-business.html','Documents, contracts, IT equipment and office moves, collected and delivered by hand the same day.'),
+ ('Engineering and manufacturing',None,'Urgent parts, tooling and spares to production lines, engineers and customers, so a breakdown does not stop the work.'),
+ ('Retail, furniture and online sellers',None,'Furniture, large orders and stock between shops, warehouses and customers, loaded and secured with care.'),
+]
+def ind_body():
+    icons={'Builders merchants and trade':'🧱','Film, TV and events':'🎬','Print, signage and display':'🖨️','Offices and professional services':'💼','Engineering and manufacturing':'⚙️','Retail, furniture and online sellers':'🛋️'}
+    rows='    <style>.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:22px 0 10px}.ind>div{border:1.5px solid #D9DFD6;border-radius:16px;padding:18px 18px 16px;background:#fff}.ind h3{font-size:1.15rem;margin:6px 0 6px}.ind .ic{font-size:1.8rem;line-height:1}.ind p{margin:0 0 8px}.ind a{font-weight:700}</style>\n    <h2>Who we deliver for</h2>\n    <div class="ind">\n'
+    for name,link,txt in IND:
+        more=f'<a href="{link}">Read more &rarr;</a>' if link else ''
+        rows+=f'      <div><div class="ic" aria-hidden="true">{icons[name]}</div><h3>{H.escape(name)}</h3><p>{H.escape(txt)}</p>{more}</div>\n'
+    rows+='    </div>\n'
+    return f'''
+    <p>We are a small van courier from Reading, and most of our work is for businesses. Every job gets its own van and a clear price before we go: one van, one load, straight to the door, up to 200 miles away. We are not VAT registered, so no VAT is added to the price you agree.</p>
+{cta('Not sure if we can help your business?','Tell us what you move and where. We reply with a clear price.')}
+{rows}
+    <h2>What every industry gets</h2>
+    <ul>
+      <li><b>A clear price before we go,</b> agreed in writing, with invoice terms for regular customers.</li>
+      <li><b>Photo proof of delivery</b> sent by email, and live job status on our <a href="track.html">tracking page</a>.</li>
+      <li><b>Goods in transit and public liability insurance.</b> <a href="insurance.html">Read about our insurance</a>.</li>
+      <li><b>LWB and SWB vans</b> taking up to approximately 1,100 kg. Our vans have no tail lift, so a forklift, or enough people to unload by hand, is needed at both ends for heavy items.</li>
+    </ul>
+{cta('Get a price for your next delivery','Send us the collection and delivery address and we will reply with a clear price.')}
+'''
+page('industries.html','Industries we serve | PRJ Logistics Ltd',
+     'Same-day van courier for builders merchants, film and TV, print, offices, engineering and retail across Reading, Berkshire and the South East.',
+     'Industries we serve','Same-day van deliveries for the businesses that keep Berkshire and the South East moving.',ind_body(),
+     service('Same-day courier for business',['Reading','Wokingham','Bracknell','Slough','Maidenhead','Newbury','Basingstoke'],'Same-day van courier for businesses in many industries, with the price confirmed before collection and no VAT added.'))
