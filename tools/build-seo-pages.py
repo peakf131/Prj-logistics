@@ -494,10 +494,10 @@ IND=[
 ]
 def ind_body():
     icons={'Builders merchants and trade':'🧱','Film, TV and events':'🎬','Print, signage and display':'🖨️','Offices and professional services':'💼','Engineering and manufacturing':'⚙️','Retail, furniture and online sellers':'🛋️'}
-    rows='    <style>.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:22px 0 10px}.ind>div{border:1.5px solid #D9DFD6;border-radius:16px;padding:18px 18px 16px;background:#fff}.ind h3{font-size:1.15rem;margin:6px 0 6px}.ind .ic{font-size:1.8rem;line-height:1}.ind p{margin:0 0 8px}.ind a{font-weight:700}</style>\n    <h2>Who we deliver for</h2>\n    <div class="ind">\n'
+    rows='    <style>.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:22px 0 10px}.ind>div{border:1.5px solid #D9DFD6;border-radius:16px;padding:18px 18px 16px;background:#fff}.ind h3{font-size:1.15rem;margin:6px 0 6px}.ind .ic{width:46px;height:28px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%2036%22%3E%3Cg%20fill%3D%22%2377B72B%22%3E%3Cpath%20d%3D%22M0%200h52l8%208H8z%22/%3E%3Cpath%20d%3D%22M12%2014h40l8%208H20z%22%20opacity%3D%22.85%22/%3E%3Cpath%20d%3D%22M24%2028h28l8%208H32z%22%20opacity%3D%22.7%22/%3E%3C/g%3E%3C/svg%3E") no-repeat left center/contain}.ind p{margin:0 0 8px}.ind a{font-weight:700}</style>\n    <h2>Who we deliver for</h2>\n    <div class="ind">\n'
     for name,link,txt in IND:
         more=f'<a href="{link}">Read more &rarr;</a>' if link else ''
-        rows+=f'      <div><div class="ic" aria-hidden="true">{icons[name]}</div><h3>{H.escape(name)}</h3><p>{H.escape(txt)}</p>{more}</div>\n'
+        rows+=f'      <div><div class="ic" aria-hidden="true"></div><h3>{H.escape(name)}</h3><p>{H.escape(txt)}</p>{more}</div>\n'
     rows+='    </div>\n'
     return f'''
     <p>We are a small van courier from Reading, and most of our work is for businesses. Every job gets its own van and a clear price before we go: one van, one load, straight to the door, up to 200 miles away. We are not VAT registered, so no VAT is added to the price you agree.</p>
