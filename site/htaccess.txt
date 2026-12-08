@@ -38,7 +38,7 @@ Options -Indexes
     Header set Cache-Control "no-cache"
   </FilesMatch>
   # private pages are never shown in Google, even if someone links to them
-  <FilesMatch "^(admin|driver|client|quote|migrate)\.html$">
+  <FilesMatch "^(admin|driver|client|clientportal|sign|quote|migrate)\.html$">
     Header set X-Robots-Tag "noindex, nofollow"
   </FilesMatch>
 </IfModule>

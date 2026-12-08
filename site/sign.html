@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Sign the agreement | PRJ Logistics</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<meta name="theme-color" content="#040C18">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#0A1424;--blue-d:#040C18;--green:#77B72B;--ink:#0E1726;--line:#D9DFD6;--muted:#5E6B7C;--r:12px}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 Barlow,system-ui,sans-serif;color:var(--ink);background:#F2F4F1;min-height:100vh;-webkit-font-smoothing:antialiased}
+header{background:var(--blue-d);color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:3px solid var(--green)}
+header img{height:34px;display:block}
+.tag{border:1px solid rgba(119,183,43,.6);color:#A9D86E;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+main{max-width:760px;margin:0 auto;padding:22px 14px 70px}
+h1{font:700 2rem/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em;margin-bottom:6px}
+h2{font:700 1.25rem 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.02em;margin:22px 0 8px;position:relative;padding-left:34px}
+h2::before{content:"";position:absolute;left:0;top:.28em;width:24px;height:.7em;background:linear-gradient(var(--green) 0 28%,transparent 28% 36%,var(--green) 36% 64%,transparent 64% 72%,var(--green) 72%)}
+.sub{color:var(--muted)}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:var(--r);padding:18px 20px;margin:14px 0}
+.doc p{margin:0 0 10px}.doc li{list-style:none;margin:0 0 8px 0;padding-left:16px}
+.doc ul{padding:0;margin:0 0 10px}
+.fill{background:#FFF4D6;border-radius:4px;padding:0 3px}
+.fill.ok{background:#E8F5DA}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.steps span{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.88rem;font-weight:600}
+.steps span b{color:var(--green)}
+label{display:block;font-weight:600;font-size:.8rem;margin:12px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+input,textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:var(--r);background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:3px solid rgba(119,183,43,.45);border-color:var(--green)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:600px){.two{grid-template-columns:1fr}h1{font-size:1.7rem}}
+.check{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:.96rem;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:500}
+.check input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--green)}
+.pad{position:relative;border:2px dashed #B9C3B2;border-radius:var(--r);background:#fff;touch-action:none;height:190px}
+.pad canvas{width:100%;height:100%;display:block;border-radius:var(--r);cursor:crosshair}
+.pad .hint{position:absolute;left:0;right:0;bottom:44px;text-align:center;color:#A3AEBB;pointer-events:none;font-size:.95rem}
+.pad .base{position:absolute;left:24px;right:24px;bottom:36px;border-bottom:1.5px solid #D0D6CC;pointer-events:none}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:10px}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:14px;padding:14px 20px;font-weight:700;background:var(--green);color:var(--ink);font-size:1.08rem;width:100%;box-shadow:0 6px 16px rgba(94,148,32,.28)}
+.btn.o{background:#fff;border:1.5px solid var(--line);box-shadow:none;width:auto;font-size:.95rem;padding:10px 16px}
+.btn:disabled{opacity:.55}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:.9rem}
+.err{color:#B42318;font-weight:600;margin-top:10px;min-height:1.2em}
+.sigs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.sigs{grid-template-columns:1fr}}
+.sig{border:1.5px solid var(--line);border-radius:var(--r);padding:12px;background:#FAFBF9}
+.sig img{max-width:100%;height:80px;object-fit:contain;display:block;margin:4px 0 6px;background:#fff;border-radius:8px}
+.sig small{display:block;color:var(--muted)}
+.sig .k{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.done{background:#E8F5DA;border:1.5px solid #B7DC8F;border-radius:var(--r);padding:16px 18px;margin:14px 0}
+.done b{font-size:1.15rem}
+.note{font-size:.85rem;color:var(--muted);margin-top:10px}
+[hidden]{display:none!important}
+.center{text-align:center;padding:60px 10px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><img src="prj-logistics-logo.webp" alt="PRJ Logistics"><span class="tag">Online signing</span></header>
+<main>
+  <div id="msg" class="center">Loading the agreement…</div>
+  <div id="app" hidden>
+    <h1 id="title"></h1>
+    <p class="sub" id="intro"></p>
+    <div class="steps" id="steps"><span><b>1</b> Read</span><span><b>2</b> Your details</span><span><b>3</b> Sign</span></div>
+    <div id="signed" class="done" hidden></div>
+
+    <h2>The agreement</h2>
+    <div class="card doc" id="doc"></div>
+
+    <h2>Signatures</h2>
+    <div class="sigs" id="sigs"></div>
+
+    <form id="form" autocomplete="on" hidden>
+      <h2>Your details</h2>
+      <div class="card">
+        <div class="two">
+          <div><label for="name">Full name</label><input id="name" autocomplete="name" required></div>
+          <div><label for="position">Position</label><input id="position" value="Director" autocomplete="organization-title" required></div>
+          <div><label for="companyNo">Company number</label><input id="companyNo" inputmode="text" maxlength="10" placeholder="e.g. 12345678" required></div>
+          <div><label for="email">Email for your signed copy</label><input id="email" type="email" autocomplete="email" required></div>
+        </div>
+        <label for="address">Registered office address</label>
+        <input id="address" autocomplete="street-address" placeholder="As shown on Companies House" required>
+        <p class="note">Company number and address are on <a href="https://find-and-update.company-information.service.gov.uk/" target="_blank" rel="noopener">Companies House</a>. They go into clause 1 above.</p>
+      </div>
+
+      <h2>Sign</h2>
+      <div class="card">
+        <label>Draw your signature with a finger or the mouse</label>
+        <div class="pad"><canvas id="pad"></canvas><div class="base"></div><div class="hint" id="hint">Sign here</div></div>
+        <div class="row"><span class="note" style="margin:0" id="signAs"></span><button type="button" class="link" id="clear">Clear</button></div>
+        <label class="check"><input type="checkbox" id="agree"><span>I have read the agreement above and agree to it.</span></label>
+        <label class="check"><input type="checkbox" id="authorised"><span>I am authorised to sign this agreement for <b id="partyName"></b>.</span></label>
+        <button class="btn" id="go" type="submit">Sign the agreement</button>
+        <div class="err" id="err" role="alert"></div>
+        <p class="note">Your signature, the time and your internet address are recorded with the signed copy. Both companies get the signed PDF by email.</p>
+      </div>
+    </form>
+  </div>
+</main>
+<script>
+const API_URL='https://prj-api.patryk-forgiel.workers.dev';
+const q=new URLSearchParams(location.search),ID=q.get('id')||'',TOK=q.get('t')||'';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(o){
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
+  try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({id:ID,t:TOK},o)),signal:ctl.signal});return await r.json()}
+  catch(e){return{ok:false,message:'No connection. Check the internet and try again.'}}
+  finally{clearTimeout(tm)}
+}
+const PH='[filled in by GMT when signing]';
+let data=null;
+function renderDoc(){
+  const no=$('#companyNo')?$('#companyNo').value.trim().toUpperCase():'',ad=$('#address')?$('#address').value.trim():'';
+  let k=0,h='',inList=false;
+  data.blocks.forEach(b=>{
+    let t=esc(b.h||b.li||b.p);
+    t=t.split(esc(PH)).map((part,i,a)=>i<a.length-1?part+(()=>{const v=k++===0?no:ad;return v?'<span class="fill ok">'+esc(v)+'</span>':'<span class="fill">'+esc(PH)+'</span>'})():part).join('');
+    if(b.li&&!inList){h+='<ul>';inList=true}
+    if(!b.li&&inList){h+='</ul>';inList=false}
+    h+=b.h?'<h3 style="margin:16px 0 6px;font-size:1.05rem">'+t+'</h3>':b.li?'<li>'+t+'</li>':'<p>'+t+'</p>';
+  });
+  if(inList)h+='</ul>';
+  $('#doc').innerHTML=h;
+}
+function sigBox(who,s){
+  if(!s)return '<div class="sig"><div class="k">'+esc(who)+'</div><small style="margin:30px 0">Waiting for signature</small></div>';
+  return '<div class="sig"><div class="k">'+esc(who)+'</div>'+(s.signature?'<img alt="Signature" src="'+esc(s.signature)+'">':'')+'<b>'+esc(s.name)+'</b><small>'+esc(s.position)+'</small><small>'+esc(s.signedAt)+'</small></div>';
+}
+function render(){
+  $('#msg').hidden=true;$('#app').hidden=false;
+  $('#title').textContent=data.title;
+  $('#partyName').textContent=data.party;
+  renderDoc();
+  $('#sigs').innerHTML=sigBox('PRJ Logistics Ltd',data.prj)+sigBox(data.party,data.gmt);
+  if(data.status==='Signed'){
+    $('#intro').textContent='Agreement '+data.id+' between PRJ Logistics Ltd and '+data.party+'.';
+    $('#steps').hidden=true;$('#form').hidden=true;
+    $('#signed').hidden=false;
+    $('#signed').innerHTML='<b>✓ Signed by both companies</b><p style="margin:6px 0 12px">A copy was sent by email. You can also download it here.</p><button class="btn o" id="pdf" type="button">Download the signed PDF</button>';
+    $('#pdf').onclick=downloadPdf;
+  }else{
+    $('#intro').textContent='Prepared by PRJ Logistics Ltd for '+data.party+' and already signed by PRJ. Please read it, add your company details and sign at the bottom.'+(data.expires?' This link works until '+data.expires+'.':'');
+    $('#form').hidden=false;
+  }
+}
+async function downloadPdf(){
+  const b=$('#pdf');b.disabled=true;b.textContent='Preparing…';
+  const r=await api({action:'sign_pdf'});
+  b.disabled=false;b.textContent='Download the signed PDF';
+  if(!r.ok){alert(r.message||'Could not get the PDF.');return}
+  const bin=atob(r.pdf),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u],{type:'application/pdf'})),a=document.createElement('a');
+  a.href=url;a.download=r.name||'agreement.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+/* signature pad */
+const cv=$('#pad'),ctx=cv.getContext('2d');let drawing=false,inked=false,last=null;
+function sizePad(){const r=cv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);const old=inked?cv.toDataURL():null;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#0E1726';ctx.lineWidth=2.4;if(old){const im=new Image();im.onload=()=>ctx.drawImage(im,0,0,r.width,r.height);im.src=old}}
+function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pt(e);ctx.beginPath();ctx.arc(last.x,last.y,1.2,0,7);ctx.fillStyle='#0E1726';ctx.fill();mark()});
+cv.addEventListener('pointermove',e=>{if(!drawing)return;e.preventDefault();const p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;mark()});
+['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>{drawing=false}));
+function mark(){if(!inked){inked=true;$('#hint').hidden=true}}
+$('#clear').onclick=()=>{const r=cv.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);inked=false;$('#hint').hidden=false};
+function sigJpeg(){ // white background, at most 600 px wide, small enough to store
+  const w=Math.min(600,cv.width),h=Math.round(cv.height*w/cv.width),c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(cv,0,0,w,h);
+  let q=.8,u=c.toDataURL('image/jpeg',q);while(u.length>46000&&q>.3){q-=.15;u=c.toDataURL('image/jpeg',q)}return u;
+}
+['companyNo','address'].forEach(i=>$('#'+i).addEventListener('input',renderDoc));
+$('#name').addEventListener('input',()=>{const n=$('#name').value.trim();$('#signAs').textContent=n?'Signing as '+n:''});
+$('#form').addEventListener('submit',async e=>{
+  e.preventDefault();$('#err').textContent='';
+  if(!inked){$('#err').textContent='Draw your signature in the box.';return}
+  if(!$('#agree').checked||!$('#authorised').checked){$('#err').textContent='Tick both boxes to confirm.';return}
+  const b=$('#go');b.disabled=true;b.textContent='Signing…';
+  const r=await api({action:'sign_submit',name:$('#name').value,position:$('#position').value,companyNo:$('#companyNo').value,address:$('#address').value,email:$('#email').value,agree:true,authorised:true,signature:sigJpeg()});
+  b.disabled=false;b.textContent='Sign the agreement';
+  if(!r.ok&&!r.signed){$('#err').textContent=r.message||'Something went wrong. Please try again.';return}
+  await load();window.scrollTo(0,0);
+});
+async function load(){
+  if(!ID||!TOK){$('#msg').textContent='This link is not complete. Please open the full link from the email.';return}
+  const r=await api({action:'sign_get'});
+  if(!r.ok){$('#msg').textContent=r.message||'Could not open the agreement.';$('#msg').hidden=false;$('#app').hidden=true;return}
+  data=r;render();
+  if(!$('#form').hidden)requestAnimationFrame(sizePad);
+}
+let padW=0;window.addEventListener('resize',()=>{const w=cv.getBoundingClientRect().width;if(!$('#form').hidden&&Math.abs(w-padW)>2){padW=w;sizePad()}});
+load();
+</script>
+</body>
+</html>

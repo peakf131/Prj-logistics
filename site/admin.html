@@ -1418,6 +1418,65 @@ function diaInvoiceList(){const box=el('div','obox');box.appendChild(el('h3','',
 /* ---------- 🤝 GMT jobs: customers email us from → to, we pass the job to GMT and keep a commission; photo of the delivery goes to the customer ---------- */
 let bkPartnerOn=false,bkCopy=null,bkOld=false,bkKnown=[],bkItems=null,bkStatuses=['New','Sent to GMT','Collected','Delivered','Invoiced','Paid','Cancelled'],bkMonth=null,bkEdit=null,bkOpen=null,bkPics={},bkQ='';
 const BK_COL={'New':'#6B7A90','Sent to GMT':'#1F6FEB','Collected':'#B26B00','Delivered':'#2F6B0F','Invoiced':'#7A3FB0','Paid':'#0E7C66','Cancelled':'#B42318'};
+/* ✍️ agreement with GMT signed online: we sign here, send the link, GMT signs on sign.html; the signed PDF comes by email */
+let agrEl=null,agrItems=null;
+function agrBox(){
+  if(agrEl)return agrEl;
+  const pb=el('details','obox');agrEl=pb;const sm=el('summary','','✍️ Agreement with GMT (sign online)');sm.style.cssText='cursor:pointer;font-weight:700';pb.appendChild(sm);
+  const listBox=el('div');listBox.style.marginTop='8px';const form=el('div');pb.append(listBox,form);
+  const fmt=v=>{if(!v)return '';const d=new Date(v);return isNaN(d)?v:d.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+  const b64dl=(b64,name)=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)};
+  async function loadList(){
+    listBox.textContent='Loading…';const d=await api({action:'admin_agr_list'});listBox.textContent='';
+    if(!d.ok){listBox.appendChild(el('div','sub',/unknown action/i.test(d.message||'')?'⚠️ The server is not updated yet: paste the new cloudflare-worker.js into Cloudflare first.':(d.message||'Could not load.')));return}
+    agrItems=d.items;
+    if(!agrItems.length)listBox.appendChild(el('div','sub','No agreements yet. Fill in the form below, sign, and send GMT the link.'));
+    agrItems.forEach(x=>{
+      const c=el('div');c.style.cssText='border:1.5px solid #D9DFD6;border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff';
+      const col={Signed:'#2F6B0F',Waiting:'#8A5A00',Cancelled:'#5E6B7C'}[x.status]||'#5E6B7C';
+      const h=el('div');h.innerHTML='<b>'+x.id+'</b> <span style="color:'+col+';font-weight:700">'+(x.status==='Waiting'?'⏳ Waiting for GMT':x.status==='Signed'?'✅ Signed':'Withdrawn')+'</span>';c.appendChild(h);
+      c.appendChild(el('div','sub','PRJ signed by '+x.prjName+' · '+fmt(x.created)+(x.sentTo?' · sent to '+x.sentTo:'')+(x.opened?' · opened '+fmt(x.opened):x.status==='Waiting'?' · not opened yet':'')+(x.status==='Signed'?' · signed by '+x.signer+' ('+x.signerPosition+') '+fmt(x.signedAt):x.status==='Waiting'?' · link works until '+fmt(x.expires):'')));
+      const r=el('div');r.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:8px';
+      if(x.status!=='Cancelled'){const cp=el('button','btn o','📋 Copy link');cp.onclick=async()=>{try{await navigator.clipboard.writeText(x.link);toast('Link copied. Send it to GMT.')}catch(e){prompt('Copy the link:',x.link)}};r.appendChild(cp);
+        const op=el('a','btn o','Open ↗');op.href=x.link;op.target='_blank';op.rel='noopener';op.style.textDecoration='none';r.appendChild(op)}
+      const pd=el('button','btn '+(x.status==='Signed'?'g':'o'),x.status==='Signed'?'⬇ Signed PDF':'⬇ PDF preview');pd.onclick=async()=>{pd.disabled=true;const d=await api({action:'admin_agr_pdf',id:x.id});pd.disabled=false;if(!d.ok){toast(d.message||'No PDF',true);return}b64dl(d.pdf,d.name)};r.appendChild(pd);
+      if(x.status==='Waiting'){const cn=el('button','btn o','Withdraw');cn.onclick=async()=>{if(!confirm('Withdraw '+x.id+'? The link will stop working.'))return;const d=await api({action:'admin_agr_cancel',id:x.id});if(!d.ok){toast(d.message||'Not done',true);return}toast('Withdrawn.');loadList()};r.appendChild(cn)}
+      c.appendChild(r);listBox.appendChild(c)});
+  }
+  // new agreement
+  form.appendChild(el('div','sub','New agreement: we sign first, then GMT gets a link. When they sign, you and they get the signed PDF by email.'));
+  const g=el('div');g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px';
+  const fld=(lab,ph,val)=>{const w=el('label');w.style.cssText='display:block;font-size:.8rem;font-weight:600;color:#5E6B7C';w.textContent=lab;const i=el('input');i.placeholder=ph||'';if(val)i.value=val;i.style.marginTop='3px';w.appendChild(i);g.appendChild(w);return i};
+  const fNo=fld('PRJ company number','8 characters, Companies House'),fName=fld('Signed for PRJ by','your full name, e.g. Patryk Forgiel'),fAddr=fld('PRJ registered office',''),fPos=fld('Position','','Director'),fMail=fld('GMT email (optional)','e.g. Beata\'s email');
+  const wl=el('label');wl.style.cssText='display:flex;gap:8px;align-items:center;font-size:.9rem;margin-top:18px';const fSend=el('input');fSend.type='checkbox';fSend.checked=true;fSend.style.width='auto';wl.append(fSend,document.createTextNode('Email them the link'));g.appendChild(wl);
+  form.appendChild(g);
+  const padW=el('div');padW.style.cssText='position:relative;border:2px dashed #B9C3B2;border-radius:12px;background:#fff;height:150px;margin-top:10px;touch-action:none';
+  const cv=el('canvas');cv.style.cssText='width:100%;height:100%;display:block;cursor:crosshair';const hint=el('div','','Sign here for PRJ');hint.style.cssText='position:absolute;left:0;right:0;bottom:30px;text-align:center;color:#A3AEBB;pointer-events:none';padW.append(cv,hint);form.appendChild(padW);
+  const ctx=cv.getContext('2d');let ink=false,drawing=false,last=null,sized=false;
+  const size=()=>{const r=cv.getBoundingClientRect();if(!r.width)return;const dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#0E1726';ctx.lineWidth=2.4;sized=true};
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+  cv.addEventListener('pointerdown',e=>{if(!sized)size();e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;last=pt(e);ink=true;hint.style.display='none'});
+  cv.addEventListener('pointermove',e=>{if(!drawing)return;const p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p});
+  ['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>drawing=false));
+  const jpeg=()=>{const w=Math.min(600,cv.width),h=Math.round(cv.height*w/cv.width),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(cv,0,0,w,h);let q=.8,u=c.toDataURL('image/jpeg',q);while(u.length>46000&&q>.3){q-=.15;u=c.toDataURL('image/jpeg',q)}return u};
+  const r2=el('div');r2.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center';
+  const clr=el('button','btn o','Clear');clr.onclick=()=>{ctx.clearRect(0,0,cv.width,cv.height);ink=false;hint.style.display=''};
+  const go=el('button','btn g','✍️ Sign for PRJ and create the link');
+  const out=el('div');out.style.marginTop='8px';
+  go.onclick=async()=>{
+    if(!ink){toast('Sign in the box first.',true);return}
+    if(fMail.value.trim()&&fSend.checked&&!confirm('Email the signing link to '+fMail.value.trim()+'?'))return;
+    go.disabled=true;const d=await api({action:'admin_agr_create',prjNo:fNo.value,prjAddr:fAddr.value,prjName:fName.value,prjPosition:fPos.value,email:fMail.value,sendEmail:fSend.checked,signature:jpeg()});go.disabled=false;
+    if(!d.ok){toast(/unknown action/i.test(d.message||'')?'The server is not updated yet: paste the new cloudflare-worker.js into Cloudflare.':(d.message||'Not created'),true);return}
+    clr.onclick();out.innerHTML='';out.appendChild(el('div','sub',d.emailed?'✅ Created and emailed to '+fMail.value.trim()+'. You can also send this link yourself (WhatsApp, text):':'✅ Created. Send GMT this link (email, WhatsApp, text):'));
+    const li=el('input');li.readOnly=true;li.value=d.link;li.onclick=()=>li.select();out.appendChild(li);
+    try{await navigator.clipboard.writeText(d.link);toast('Link copied.')}catch(e){}
+    loadList()};
+  r2.append(clr,go);form.append(r2,out);
+  pb.addEventListener('toggle',async()=>{if(!pb.open)return;size();loadList();
+    if(!fNo.value&&!fAddr.value){const d=await api({action:'admin_agr_defaults'});if(d.ok){fNo.value=d.prjNo||'';fAddr.value=d.prjAddr||''}}});
+  return pb;
+}
 async function loadBroker(){try{const a=await api({action:'admin_broker'});bkOld=!a.ok&&/unknown action/i.test(a.message||'');bkItems=a.ok?a.items:[];bkKnown=a.known||[];bkPartnerOn=!!a.partnerOn;if(a.statuses)bkStatuses=a.statuses;if(!a.ok&&!bkOld)toast(a.message||'Could not load',true)}catch(e){bkItems=[];toast('Could not connect',true)}if(tab==='__gmt')renderBroker()}
 /* a photo from the phone camera, a file or the clipboard -> small JPEG (long side 1600 px) */
 /* the same strip as the driver app: under the photo (nothing of the goods covered) our logo, the website, the customer ref and the date */
@@ -1465,6 +1524,7 @@ function renderBroker(){
     const ps=el('button','btn g','Set password');ps.onclick=async()=>{const d=await api({action:'admin_partner_pw',password:pi.value});if(!d.ok){toast(d.message||'Not saved',true);return}bkPartnerOn=true;toast('GMT password saved. Give it to GMT by phone.');renderBroker()};
     pr.append(pi,ps);if(bkPartnerOn){const po=el('button','btn o','Turn off');po.onclick=async()=>{if(!confirm('Turn off the GMT portal? GMT will be logged out.'))return;const d=await api({action:'admin_partner_pw',off:true});if(d.ok){bkPartnerOn=false;toast('GMT portal turned off.');renderBroker()}};pr.appendChild(po)}
     const lk=el('a','btn o','Open portal ↗');lk.href='clientportal.html?v='+Date.now();lk.target='_blank';lk.rel='noopener';lk.style.textDecoration='none';pr.appendChild(lk);pb.appendChild(pr);list.appendChild(pb)}
+  list.appendChild(agrBox());
   if(bkEdit)list.appendChild(bkForm(bkEdit==='new'?null:bkItems.find(x=>x.id===bkEdit)));
   const sb=el('input');sb.type='search';sb.placeholder='Search customer, address, ref…';sb.value=bkQ;sb.style.marginBottom='10px';sb.oninput=()=>{bkQ=sb.value;const p=sb.selectionStart;renderBroker();const n=list.querySelector('input[type=search]');if(n){n.focus();n.setSelectionRange(p,p)}};list.appendChild(sb);
   const q=bkQ.trim().toLowerCase();

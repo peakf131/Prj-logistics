@@ -138,7 +138,7 @@ class AppendSheet {
   statements(db) { return this.added.map(r => db.prepare('INSERT INTO rows (sheet, data) VALUES (?, ?)').bind(this.name, pack(r))); }
 }
 const APPEND_ONLY = ['Log'];
-const LOADED = ['Deliveries', 'Reviews', 'Clients', 'Problems', 'Messages', 'Notes', 'Invoices', 'Outreach', 'Companies', 'Diary', 'Spending', 'DiaryInvoices', 'Broker'];
+const LOADED = ['Deliveries', 'Reviews', 'Clients', 'Problems', 'Messages', 'Notes', 'Invoices', 'Outreach', 'Companies', 'Diary', 'Spending', 'DiaryInvoices', 'Broker', 'Agreements'];
 
 /* ---------- the runtime for one request ---------- */
 class Runtime {
@@ -555,6 +555,7 @@ async function doPost(e) {
     if (d.action === 'lead_submit') return handleLeadSubmit(d, out);
     if (/^client_/.test(String(d.action))) return await handleClient(d, out);
     if (/^partner_/.test(String(d.action))) return out.setContent(JSON.stringify(handlePartner(d)));
+    if (/^sign_/.test(String(d.action))) return out.setContent(JSON.stringify(handleSign(d)));
     if (/^admin_/.test(String(d.action))) return await handleAdmin(d, out);
 
     // contact form
@@ -976,6 +977,7 @@ async function handleAdmin(d, out) {
       if (d.action === 'admin_spend_delete') return send(spendDelete(cleanText(d.id, 20)));
       if (d.action === 'admin_broker_save') return send(brokerSave(d, auth.name));
       if (d.action === 'admin_partner_pw') return send(partnerSetPassword(d, auth.name));
+      if (/^admin_agr_/.test(String(d.action))) return send(agrAdmin(d, auth.name));
       if (d.action === 'admin_broker_status') return send(brokerStatus(d, auth.name));
       if (d.action === 'admin_broker_delete') return send(brokerDelete(d.id));
       if (d.action === 'admin_broker_pod') return send(await brokerPod(d, auth.name));
@@ -3853,6 +3855,253 @@ function brokerKnown(items) {
   } catch (e) {}
   return Object.keys(by).map(k => by[k]).filter(x => x.company || x.email).slice(0, 2000);
 }
+/* ===================== Agreements signed online (sign.html): PRJ prepares and signs in the admin panel, sends a link,
+   the other company reads it, fills in its details and signs with a finger or mouse. Both get the signed PDF by email.
+   The text is fixed here (one version per agreement) and a SHA-256 fingerprint of the final text goes into the PDF. ===================== */
+const AGR_SHEET = 'Agreements';
+const AGR_DAYS = 30;   // a signing link works for 30 days
+const AGR_VERSION = 'GMT-NSA-1';
+const AGR_TITLE = 'Non-Solicitation and Non-Circumvention Agreement';
+const AGR_PARTY = 'Trident Professional Services Ltd';
+/* {h} heading, {p} paragraph, {li} list item. {date} {prjNo} {prjAddr} {gmtNo} {gmtAddr} are filled in when signing. */
+const AGR_TEXT = [
+  { h: '1. Parties and background' },
+  { p: 'This agreement is made on {date} between:' },
+  { li: '(1) PRJ Logistics Ltd, a company registered in England and Wales (company number {prjNo}), whose registered office is at {prjAddr} ("PRJ"); and' },
+  { li: '(2) Trident Professional Services Ltd, trading as GMT, a company registered in England and Wales (company number {gmtNo}), whose registered office is at {gmtAddr} ("GMT").' },
+  { p: 'PRJ finds customers for same-day deliveries and passes some of those jobs to GMT. GMT arranges a driver, usually through Courier Exchange, and the margin is shared as agreed between the parties. PRJ shares its customers\' details with GMT only so that GMT can carry out those jobs. This agreement protects PRJ\'s customer relationships.' },
+  { h: '2. Definitions' },
+  { li: 'Introduced Customer: any person or business whose job PRJ passes to GMT, or whose details PRJ gives to GMT, at any time while this agreement is in force. This includes the customer\'s group companies and any other site or branch of the same business.' },
+  { li: 'Customer Contact: any person who works for an Introduced Customer or acts on its behalf, including its staff at the collection and delivery addresses.' },
+  { li: 'Restricted Period: the period while this agreement is in force and 12 months after it ends.' },
+  { li: 'Restricted Services: courier, delivery, transport, haulage or logistics services of any kind.' },
+  { li: 'Representatives: GMT\'s directors, employees, agents, subcontractors and any driver or carrier GMT uses for a PRJ job, including drivers booked through Courier Exchange or a similar platform.' },
+  { h: '3. Non-solicitation and non-circumvention' },
+  { p: '3.1 During the Restricted Period, GMT will not, directly or indirectly, and will make sure its Representatives do not:' },
+  { li: '(a) contact, approach or solicit any Introduced Customer or Customer Contact to offer Restricted Services;' },
+  { li: '(b) quote for, accept or carry out any Restricted Services for an Introduced Customer, except jobs passed to GMT by PRJ;' },
+  { li: '(c) take any step to go around PRJ, including dealing directly with an Introduced Customer on a job or a repeat of a job that came through PRJ;' },
+  { li: '(d) encourage an Introduced Customer to stop using PRJ or to reduce its business with PRJ.' },
+  { p: '3.2 On PRJ jobs, GMT and its Representatives will deal with the Introduced Customer only as far as needed to collect and deliver the goods. They will not hand out business cards, leaflets or their own contact details, and will not mention GMT\'s own services or prices.' },
+  { p: '3.3 GMT will tell every driver or carrier it books for a PRJ job that the customer belongs to PRJ and must not be approached. GMT is responsible for any breach by its Representatives as if it were its own.' },
+  { p: '3.4 Where GMT invoices an Introduced Customer for a PRJ job, it does so only as PRJ\'s agreed delivery partner for that job. Invoicing does not make the Introduced Customer a customer of GMT, and GMT will not use the invoice or any payment details to contact the customer about anything else.' },
+  { h: '4. Customer contact, confidentiality and data' },
+  { p: '4.1 If an Introduced Customer contacts GMT directly, for example to book another job or ask for a price, GMT will politely refer it to PRJ and tell PRJ within one working day.' },
+  { p: '4.2 GMT will keep all information about Introduced Customers confidential. This includes names, addresses, contacts, prices, routes and delivery volumes. GMT will use it only to carry out jobs passed to it by PRJ.' },
+  { p: '4.3 GMT will handle any personal data it receives from PRJ in line with UK data protection law. It will not copy customer details into its own customer lists or marketing tools, and will delete them when no longer needed for the job, its records or the law.' },
+  { p: '4.4 This agreement does not stop GMT working with a business that was already GMT\'s customer before PRJ introduced it, as long as GMT shows written evidence of that earlier relationship within 14 days of the introduction.' },
+  { h: '5. Breach and compensation' },
+  { p: '5.1 If GMT or any of its Representatives provides Restricted Services to an Introduced Customer in breach of clause 3, GMT will pay PRJ a fee equal to 25% of the price charged to that customer for every such job during the Restricted Period. The parties agree this is a genuine pre-estimate of PRJ\'s lost margin, not a penalty.' },
+  { p: '5.2 GMT will give PRJ, on request, a list of all jobs it has carried out for any Introduced Customer outside PRJ during the Restricted Period, with dates and prices.' },
+  { p: '5.3 Payment under clause 5.1 does not stop PRJ seeking an injunction or claiming any other loss it can show.' },
+  { p: '5.4 Each restriction in this agreement is separate. If a court finds one of them too wide, it will apply with the least change needed to make it enforceable, and the rest of the agreement stays in force.' },
+  { h: '6. Term, law and signatures' },
+  { p: '6.1 This agreement starts on the date above and continues until either party ends it with 30 days\' written notice. Clauses 3, 4 and 5 continue for the rest of the Restricted Period after it ends.' },
+  { p: '6.2 This agreement is governed by the law of England and Wales, and the courts of England and Wales have exclusive jurisdiction.' },
+  { p: '6.3 Changes to this agreement are valid only if made in writing and signed by both parties.' },
+  { p: '6.4 The parties agree to sign this agreement electronically. An electronic signature has the same effect as a handwritten one.' }
+];
+function agrSheet() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(AGR_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(AGR_SHEET);
+    sh.appendRow(['ID', 'Created', 'Created by', 'Status', 'Version', 'PRJ company no', 'PRJ address', 'PRJ signed by', 'PRJ position', 'PRJ signature', 'PRJ signed at',
+      'Sent to', 'First opened', 'Signed by', 'Position', 'Company no', 'Registered office', 'Email', 'Signature', 'Signed at', 'IP address', 'Browser', 'Fingerprint (SHA-256)', 'Link expires']);
+  }
+  return sh;
+}
+function agrFind(id) {
+  id = String(id || '').trim();
+  if (!/^[A-Z0-9]{6,16}$/.test(id)) return null;
+  const sh = agrSheet(), rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) if (String(rows[i][0]) === id) return { sh: sh, row: i + 1, r: rows[i] };
+  return null;
+}
+function agrIso(v) { return v instanceof Date ? v.toISOString() : String(v || ''); }   // Google Sheets turns date text into dates
+function agrNo(v) { v = String(v || '').trim(); return /^\d{1,7}$/.test(v) ? ('00000000' + v).slice(-8) : v; }   // and company numbers into numbers (leading 0 lost)
+function agrToken(id) { return sign('agr|' + id).slice(0, 32); }
+function agrLink(id) { return SITE_URL + '/sign.html?id=' + encodeURIComponent(id) + '&t=' + agrToken(id); }
+function agrWhen(iso) { iso = agrIso(iso); const t = iso ? new Date(iso) : null; return t && !isNaN(t) ? Utilities.formatDate(t, 'Europe/London', 'd MMMM yyyy, HH:mm') + ' (UK time)' : ''; }
+function agrFill(r, signedIso) {
+  signedIso = agrIso(signedIso);
+  const day = signedIso ? Utilities.formatDate(new Date(signedIso), 'Europe/London', 'd MMMM yyyy') : '';
+  const v = { date: day || '[the date GMT signs]', prjNo: agrNo(r[5]) || '____________', prjAddr: String(r[6] || '') || '____________',
+    gmtNo: agrNo(r[15]) || '[filled in by GMT when signing]', gmtAddr: String(r[16] || '') || '[filled in by GMT when signing]' };
+  return AGR_TEXT.map(b => { const k = b.h ? 'h' : b.li ? 'li' : 'p', o = {}; o[k] = String(b[k]).replace(/\{(\w+)\}/g, (m, n) => v[n] !== undefined ? v[n] : m); return o; });
+}
+function agrPlain(blocks) { return pdfAscii(AGR_TITLE + '\n' + blocks.map(b => b.h || b.li || b.p).join('\n')); }
+function agrFingerprint(r) {
+  const text = agrPlain(agrFill(r, r[19])) + '\nPRJ: ' + r[7] + ', ' + r[8] + ', ' + agrIso(r[10]) + '\nGMT: ' + r[13] + ', ' + r[14] + ', ' + agrIso(r[19]) +
+    '\nPRJ signature: ' + toHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(r[9] || ''))) +
+    '\nGMT signature: ' + toHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(r[18] || '')));
+  return toHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text));
+}
+function agrJpeg(v) { const m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(v || '')); return m && m[1].length > 200 && m[1].length < 48000 ? m[1] : ''; }   // under 50,000 characters: the most a Google Sheets cell holds
+function agrSummary(r) {
+  return { id: String(r[0]), created: agrIso(r[1]), createdBy: String(r[2] || ''), status: String(r[3] || ''), version: String(r[4] || ''),
+    prjName: String(r[7] || ''), prjPosition: String(r[8] || ''), sentTo: String(r[11] || ''), opened: agrIso(r[12]),
+    signer: String(r[13] || ''), signerPosition: String(r[14] || ''), signedAt: agrIso(r[19]), expires: agrIso(r[23]), link: agrLink(String(r[0])) };
+}
+/* the signed PDF: the full text, both signatures and the signing record (who, when, from which internet address, fingerprint) */
+function buildAgreementPdf(r) {
+  const W = 595, H = 842, M = 50, BW = W - 2 * M;
+  const INK = '0.055 0.090 0.149', GREY = '0.40 0.45 0.52', WHITE = '1 1 1', GREEN = '0.467 0.718 0.169', NAVY = '0.016 0.047 0.094';
+  const imgs = [];
+  const addImg = b64 => { if (!b64) return null; const b = pdfBytesOf(Utilities.base64Decode(b64)), info = jpegInfo(b); if (!info) return null; imgs.push({ name: 'Im' + (imgs.length + 1), bytes: b, info: info }); return imgs[imgs.length - 1]; };
+  const logo = addImg(POD_LOGO_JPG), sigP = addImg(String(r[9] || '')), sigG = addImg(String(r[18] || ''));
+  const pages = [];
+  let ops = null, y = 0;
+  const T = (x, yy, size, bold, color, str) => ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + color + ' rg ' + x.toFixed(1) + ' ' + (H - yy).toFixed(1) + ' Td (' + pdfStr(str) + ') Tj ET');
+  const R = (x, yy, w, h, color) => ops.push(color + ' rg ' + x.toFixed(1) + ' ' + (H - yy - h).toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + ' re f');
+  const S = (x, yy, w, h) => ops.push('0.80 0.83 0.86 RG 0.8 w ' + x.toFixed(1) + ' ' + (H - yy - h).toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + ' re S');
+  const D = (img, x, yy, w, h) => ops.push('q ' + w.toFixed(1) + ' 0 0 ' + h.toFixed(1) + ' ' + x.toFixed(1) + ' ' + (H - yy - h).toFixed(1) + ' cm /' + img.name + ' Do Q');
+  const newPage = () => { ops = []; pages.push(ops); R(0, 0, W, 6, GREEN); y = 52; };
+  const need = h => { if (y + h > H - 60) newPage(); };
+  // first page header
+  ops = []; pages.push(ops);
+  R(0, 0, W, 92, NAVY); R(0, 92, W, 4, GREEN);
+  if (logo) D(logo, 26, 12, 68 * logo.info.w / logo.info.h, 68);
+  T(W - M - 250, 44, 15, true, WHITE, 'NON-SOLICITATION AND');
+  T(W - M - 250, 62, 15, true, WHITE, 'NON-CIRCUMVENTION AGREEMENT');
+  T(W - M - 250, 80, 9, false, '0.79 0.83 0.88', 'Agreement ' + r[0] + ' - version ' + r[4]);
+  y = 130;
+  const blocks = agrFill(r, r[19]);
+  blocks.forEach(b => {
+    if (b.h) { need(40); y += 8; T(M, y, 12, true, INK, b.h); R(M, y + 5, 26, 2, GREEN); y += 22; return; }
+    const ind = b.li ? 16 : 0, lines = pdfWrap(b.li || b.p, (BW - ind) * 1.1, 10, false);   // pdfWrap guesses letters a bit wide
+    lines.forEach(l => { need(14); T(M + ind, y, 10, false, INK, l); y += 14; });
+    y += 5;
+  });
+  // signatures
+  need(200); y += 14;
+  T(M, y, 12, true, INK, 'Signed electronically by the parties'); R(M, y + 5, 26, 2, GREEN); y += 24;
+  const box = (x, title, name, pos, when, img) => {
+    T(x, y, 8, true, GREY, title.toUpperCase());
+    S(x, y + 8, 230, 84);
+    if (img) { const sc = Math.min(222 / img.info.w, 76 / img.info.h); D(img, x + 4 + (222 - img.info.w * sc) / 2, y + 12 + (76 - img.info.h * sc) / 2, img.info.w * sc, img.info.h * sc); }
+    T(x, y + 108, 10, true, INK, name || '-'); T(x, y + 122, 9, false, GREY, pos || ''); T(x, y + 136, 9, false, GREY, when || '');
+  };
+  box(M, 'PRJ Logistics Ltd', String(r[7]), String(r[8]), agrWhen(r[10]), sigP);
+  box(M + 265, AGR_PARTY, String(r[13]), String(r[14]), agrWhen(r[19]), sigG);
+  y += 160;
+  // signing record
+  need(230); y += 6;
+  T(M, y, 12, true, INK, 'Signing record'); R(M, y + 5, 26, 2, GREEN); y += 22;
+  const rec = [
+    ['Agreement', r[0] + ' (' + AGR_TITLE + ', version ' + r[4] + ')'],
+    ['Prepared and signed for PRJ', String(r[7]) + ', ' + r[8] + ' - ' + agrWhen(r[10])],
+    ['Link sent to', String(r[11] || 'Link shared directly')],
+    ['Link first opened', agrWhen(r[12]) || '-'],
+    ['Signed for GMT', String(r[13]) + ', ' + r[14] + ' - ' + agrWhen(r[19])],
+    ['Signer email', String(r[17] || '-')],
+    ['Signer internet address', String(r[20] || 'not recorded')],
+    ['Signer browser', String(r[21] || '-').slice(0, 160)],
+    ['Fingerprint (SHA-256)', String(r[22] || '')]
+  ];
+  rec.forEach(x => { const lines = pdfWrap(x[1], (BW - 170) * 1.1, 9, false); need(lines.length * 12 + 6); T(M, y, 8, true, GREY, String(x[0]).toUpperCase()); lines.forEach((l, i) => T(M + 170, y + i * 12, 9, false, INK, l)); y += lines.length * 12 + 6; });
+  y += 6;
+  pdfWrap('The signer confirmed that they had read the agreement, agreed to it and were authorised to sign for their company. The fingerprint is calculated from the final text and both signatures; any change to them gives a different fingerprint. Under the Electronic Communications Act 2000 an electronic signature can be used as evidence in the courts of England and Wales.', BW, 8.5, false)
+    .forEach(l => { need(12); T(M, y, 8.5, false, GREY, l); y += 12; });
+  // footer with page numbers
+  pages.forEach((p, i) => { ops = p; R(0, H - 34, W, 34, '0.96 0.97 0.95'); T(M, H - 14, 8, false, GREY, 'PRJ Logistics Ltd - ' + AGR_PARTY + ' - agreement ' + r[0] + ' - page ' + (i + 1) + ' of ' + pages.length); });
+  return pdfDocument(pages, imgs, W, H);
+}
+function agrPdfName(r) { return 'Agreement ' + r[0] + ' PRJ Logistics - Trident signed.pdf'; }
+function agrClientIp() { try { return (typeof RT !== 'undefined' && RT && RT.ip) || ''; } catch (e) { return ''; } }
+function agrClientUa() { try { return (typeof RT !== 'undefined' && RT && RT.ua) || ''; } catch (e) { return ''; } }
+function handleSign(d) {
+  const f = agrFind(d.id);
+  if (!f || String(d.t || '') !== agrToken(String(f.r[0]))) return { ok: false, message: 'This signing link is not valid. Please ask PRJ Logistics for a new one.' };
+  const r = f.r, status = String(r[3]);
+  if (status === 'Cancelled') return { ok: false, message: 'This agreement was withdrawn by PRJ Logistics. Please ask them for a new link.' };
+  const signed = status === 'Signed';
+  if (!signed && agrIso(r[23]) && new Date(agrIso(r[23])) < new Date()) return { ok: false, message: 'This signing link has expired. Please ask PRJ Logistics for a new one.' };
+  if (d.action === 'sign_get') {
+    if (!r[12]) { r[12] = new Date().toISOString(); f.sh.getRange(f.row, 13).setValue(r[12]); }
+    return { ok: true, id: String(r[0]), title: AGR_TITLE, party: AGR_PARTY, version: String(r[4]), status: signed ? 'Signed' : 'Waiting', blocks: agrFill(r, r[19]),
+      prj: { name: String(r[7]), position: String(r[8]), signedAt: agrWhen(r[10]), signature: r[9] ? 'data:image/jpeg;base64,' + r[9] : '' },
+      gmt: signed ? { name: String(r[13]), position: String(r[14]), signedAt: agrWhen(r[19]), signature: r[18] ? 'data:image/jpeg;base64,' + r[18] : '' } : null,
+      expires: signed ? '' : agrWhen(r[23]) };
+  }
+  if (d.action === 'sign_pdf') {
+    if (!signed) return { ok: false, message: 'The agreement is not signed yet.' };
+    return { ok: true, name: agrPdfName(r), pdf: Utilities.base64Encode(buildAgreementPdf(r)) };
+  }
+  if (d.action === 'sign_submit') {
+    if (signed) return { ok: false, message: 'This agreement is already signed.', signed: true };
+    const name = cleanText(d.name, 80), pos = cleanText(d.position, 60), no = cleanText(d.companyNo, 12).toUpperCase(), addr = cleanText(d.address, 200), email = cleanText(d.email, 120), sig = agrJpeg(d.signature);
+    if (name.length < 3) return { ok: false, message: 'Type your full name.' };
+    if (!pos) return { ok: false, message: 'Type your position, e.g. Director.' };
+    if (!/^[A-Z0-9]{6,10}$/.test(no.replace(/\s/g, ''))) return { ok: false, message: 'Type the company number from Companies House (8 characters, e.g. 12345678).' };
+    if (addr.length < 8) return { ok: false, message: 'Type the registered office address.' };
+    if (!validEmail(email)) return { ok: false, message: 'Type an email address for your signed copy.' };
+    if (!d.agree || !d.authorised) return { ok: false, message: 'Tick both boxes to confirm.' };
+    if (!sig) return { ok: false, message: 'Draw your signature in the box.' };
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const again = agrFind(d.id);
+      if (String(again.r[3]) === 'Signed') return { ok: false, message: 'This agreement is already signed.', signed: true };
+      const now = new Date().toISOString(), nr = again.r.slice();
+      while (nr.length < 24) nr.push('');
+      nr[3] = 'Signed'; nr[13] = safeCell(name); nr[14] = safeCell(pos); nr[15] = no.replace(/\s/g, ''); nr[16] = safeCell(addr); nr[17] = safeCell(email); nr[18] = sig; nr[19] = now;
+      nr[20] = cleanText(agrClientIp(), 60); nr[21] = safeCell(cleanText(agrClientUa(), 300));
+      nr[22] = agrFingerprint(nr);
+      f.sh.getRange(again.row, 1, 1, 24).setValues([nr.slice(0, 24)]);
+      const pdf = Utilities.newBlob(buildAgreementPdf(nr), 'application/pdf', agrPdfName(nr));
+      const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0E1726;max-width:560px">' +
+        '<p>Hello ' + esc(name.split(' ')[0]) + ',</p><p>Thank you. The <b>' + esc(AGR_TITLE) + '</b> between PRJ Logistics Ltd and ' + esc(AGR_PARTY) + ' is now signed by both companies.</p>' +
+        '<p>The signed copy is attached as a PDF. Please keep it with your records.</p><p>Kind regards,<br>PRJ Logistics Ltd<br>' + esc(OWNER_EMAIL) + '</p></div>';
+      try { MailApp.sendEmail({ to: email, subject: 'Signed: ' + AGR_TITLE + ' (' + nr[0] + ')', htmlBody: html, body: 'The agreement is signed by both companies. The signed copy is attached.', name: COMPANY, replyTo: OWNER_EMAIL, attachments: [pdf] }); } catch (e) {}
+      try { MailApp.sendEmail({ to: OWNER_EMAIL, subject: 'SIGNED by ' + AGR_PARTY + ': ' + AGR_TITLE + ' (' + nr[0] + ')', name: COMPANY + ' website',
+        body: name + ' (' + pos + ') signed for ' + AGR_PARTY + ' on ' + agrWhen(now) + '.\nCompany number: ' + nr[15] + '\nRegistered office: ' + addr + '\nEmail: ' + email + '\nInternet address: ' + (nr[20] || '-') + '\nFingerprint: ' + nr[22] + '\n\nThe signed PDF is attached.',
+        attachments: [pdf] }); } catch (e) {}
+      try { notifyPhones('✍️ ' + AGR_PARTY + ' signed the agreement (' + name + ')'); } catch (e) {}
+      return { ok: true };
+    } finally { lock.releaseLock(); }
+  }
+  return { ok: false, message: 'Unknown action.' };
+}
+/* admin panel: prepare + sign for PRJ, list, withdraw, download */
+function agrAdmin(d, by) {
+  const sh = agrSheet();
+  if (d.action === 'admin_agr_list') return { ok: true, items: sh.getDataRange().getValues().slice(1).filter(r => r[0]).map(agrSummary).reverse(), version: AGR_VERSION, party: AGR_PARTY };
+  if (d.action === 'admin_agr_create') {
+    const no = cleanText(d.prjNo, 12).replace(/\s/g, '').toUpperCase(), addr = cleanText(d.prjAddr, 200), name = cleanText(d.prjName, 80) || by, pos = cleanText(d.prjPosition, 60) || 'Director',
+      email = cleanText(d.email, 120), sig = agrJpeg(d.signature);
+    if (!/^[A-Z0-9]{6,10}$/.test(no)) return { ok: false, message: 'Type PRJ Logistics Ltd company number (8 characters).' };
+    if (addr.length < 8) return { ok: false, message: 'Type PRJ Logistics Ltd registered office address.' };
+    if (email && !validEmail(email)) return { ok: false, message: 'The email address does not look right.' };
+    if (!sig) return { ok: false, message: 'Sign in the box first.' };
+    const id = 'AG' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(), now = new Date();
+    props().setProperty('agr_prj_no', no); props().setProperty('agr_prj_addr', addr);
+    const r = [id, now.toISOString(), by, 'Waiting', AGR_VERSION, no, safeCell(addr), safeCell(name), safeCell(pos), sig, now.toISOString(), safeCell(email), '', '', '', '', '', '', '', '', '', '', '', new Date(now.getTime() + AGR_DAYS * 86400000).toISOString()];
+    sh.appendRow(r);
+    let emailed = false;
+    if (email && d.sendEmail) {
+      const link = agrLink(id);
+      try {
+        MailApp.sendEmail({ to: email, subject: 'Please sign: ' + AGR_TITLE + ' - PRJ Logistics Ltd', name: COMPANY, replyTo: OWNER_EMAIL,
+          htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#0E1726;max-width:560px"><p>Hello,</p><p>As discussed, here is our ' + esc(AGR_TITLE) + ' between PRJ Logistics Ltd and ' + esc(AGR_PARTY) + '. It is already signed by us.</p>' +
+            '<p>Please read it and sign online. It takes about 2 minutes, on a phone or a computer:</p><p><a href="' + link + '" style="display:inline-block;background:#77B72B;color:#0E1726;font-weight:bold;padding:12px 22px;border-radius:10px;text-decoration:none">Read and sign the agreement</a></p>' +
+            '<p style="font-size:13px;color:#5E6B7C">The link works for ' + AGR_DAYS + ' days. When you sign, both companies get the signed PDF by email.</p><p>Kind regards,<br>' + esc(name) + '<br>PRJ Logistics Ltd</p></div>',
+          body: 'Please read and sign the agreement here: ' + link });
+        emailed = true;
+      } catch (e) {}
+    }
+    return { ok: true, item: agrSummary(r), link: agrLink(id), emailed: emailed };
+  }
+  if (d.action === 'admin_agr_defaults') return { ok: true, prjNo: props().getProperty('agr_prj_no') || '', prjAddr: props().getProperty('agr_prj_addr') || '' };
+  const f = agrFind(d.id);
+  if (!f) return { ok: false, message: 'Agreement not found.' };
+  if (d.action === 'admin_agr_cancel') {
+    if (String(f.r[3]) === 'Signed') return { ok: false, message: 'A signed agreement cannot be withdrawn here. End it with 30 days\' written notice (clause 6.1).' };
+    f.sh.getRange(f.row, 4).setValue('Cancelled');
+    return { ok: true };
+  }
+  if (d.action === 'admin_agr_pdf') return { ok: true, name: agrPdfName(f.r), pdf: Utilities.base64Encode(buildAgreementPdf(f.r)), signed: String(f.r[3]) === 'Signed' };
+  return { ok: false, message: 'Unknown action.' };
+}
 /* ===================== GMT partner portal (gmt.html): GMT logs in, sees the jobs they invoice, writes what the CX driver cost,
    their invoice to the customer and payments; both sides see the same split. No customer emails or phone numbers are shown. ===================== */
 const PARTNER = 'gmt';
@@ -4883,6 +5132,7 @@ async function handle(request, env, ctx) {
   const run = async () => {
     RT = rt;
     rt.stripeEvent = stripeEvent;
+    rt.ip = request.headers.get('CF-Connecting-IP') || ''; rt.ua = request.headers.get('User-Agent') || '';   // kept with an online signature
     await rt.preload();
     if (request.method === 'POST') out = await doPost({ postData: { contents: text } });
     else {
