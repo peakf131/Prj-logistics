@@ -311,6 +311,9 @@ html[data-theme=dark] [style^="color: rgb(14, 23, 38)"],html[data-theme=dark] [s
 <div id="msg" role="status"></div>
 
 <script>
+/* address services are free public ones and sometimes hang: give up after 6 s instead of showing 'Searching' for ever */
+function fetchT(url,opt,ms){opt=opt||{};const c=new AbortController(),outer=opt.signal;let timedOut=false;const t=setTimeout(()=>{timedOut=true;c.abort()},ms||6000);if(outer){if(outer.aborted)c.abort();else outer.addEventListener('abort',()=>c.abort(),{once:true})}return fetch(url,Object.assign({},opt,{signal:c.signal})).catch(e=>{if(timedOut){const x=new Error('Address search is not responding');x.name='TimeoutError';throw x}throw e}).finally(()=>clearTimeout(t))}
+
 const API_URL='https://prj-api.patryk-forgiel.workers.dev'; /* paste the same Google Apps Script web app URL as on the website */
 const KEY='prj_admin_key';
 let key='',jobs=[],drivers=[],cap=6,loadMap={},tab='Requested',timer=null;
@@ -2023,7 +2026,7 @@ function placeInput(id,val){
   let tm,ctl;
   i.addEventListener('input',()=>{clearTimeout(tm);const q=i.value.trim();if(q.length<2){u.style.display='none';return}
     tm=setTimeout(async()=>{try{ctl&&ctl.abort();ctl=new AbortController();const k=q.toLowerCase();
-      let d=PLACE_AC[k];if(!d){const r=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=10&lang=en&lat=51.45&lon=-0.97&location_bias_scale=0.6&osm_tag=place&bbox=-8.7,49.8,1.9,60.9',{signal:ctl.signal});d=await r.json();PLACE_AC[k]=d}
+      let d=PLACE_AC[k];if(!d){const r=await fetchT('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=10&lang=en&lat=51.45&lon=-0.97&location_bias_scale=0.6&osm_tag=place&bbox=-8.7,49.8,1.9,60.9',{signal:ctl.signal});d=await r.json();PLACE_AC[k]=d}
       const seen={},items=(d.features||[]).filter(x=>x.properties.countrycode==='GB'&&['city','town','village','suburb','hamlet','neighbourhood','quarter','locality'].includes(x.properties.osm_value)).map(x=>{const p=x.properties,area=p.county||p.state_district||'';return [p.name,area&&area!==p.name?area:''].filter(Boolean).join(', ')}).filter(t=>!seen[t]&&(seen[t]=1)).slice(0,6);
       u.textContent='';items.forEach(t=>{const li=el('li','',t);li.onmousedown=e=>{e.preventDefault();i.value=t;u.style.display='none';i.dispatchEvent(new Event('change'))};u.appendChild(li)});
       u.style.display=items.length?'block':'none'}catch(e){if(e.name!=='AbortError')u.style.display='none'}},200)});
@@ -2269,7 +2272,7 @@ async function postcodeSuggest(q,signal){
   const num=(/^((?:flat|unit|apartment)\s+\w+\s+)?\d+[a-z]?\b/i.exec(rest)||[''])[0].trim();
   const words=rest.slice(num.length).trim();
   let lat,lon,town='';
-  try{const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc),{signal:signal});if(!r.ok)return null;
+  try{const r=await fetchT('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc),{signal:signal});if(!r.ok)return null;
     const d=(await r.json()).result;lat=d.latitude;lon=d.longitude;town=d.admin_district||'';}catch(e){if(e.name==='AbortError')throw e;return null}
   const streets=[];let city='',sub='';const add=function(st){if(st&&streets.indexOf(st)<0)streets.push(st)};
   const norm=function(x){return String(x||'').toUpperCase().replace(/\s+/g,'')};
@@ -2298,7 +2301,7 @@ async function postcodeSuggest(q,signal){
 async function photonSearch(q,signal){
   const k=q.toLowerCase();if(AC[k])return AC[k];
   const pcs=await postcodeSuggest(q,signal);if(pcs){AC[k]=pcs;return pcs}
-  const r=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=8&lang=en&lat=51.45&lon=-0.97&location_bias_scale=0.5&bbox=-8.7,49.8,1.9,60.9',{signal:signal});
+  const r=await fetchT('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=8&lang=en&lat=51.45&lon=-0.97&location_bias_scale=0.5&bbox=-8.7,49.8,1.9,60.9',{signal:signal});
   const d=await r.json();AC[k]=d;return d;
 }
 /* our collection area (the same yellow area as on the website map) and the 200-mile delivery range */
@@ -2327,7 +2330,7 @@ function areaOk(kind,lat,lon){return kind==='from'?inPickup(lat,lon):kind==='to'
     if(!w){w=el('div','err areawarn');w.style.cssText='margin:4px 0;font-weight:600';f.after(w)}w.textContent='\u26A0 '+t};
   /* an address typed in yourself with a postcode is checked against our area too */
   const checkTyped=async(input,kind)=>{const m=PC_RE.exec(input.value);if(!m||!kind)return;
-    try{const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(m[1]+m[2]));if(!r.ok)return;const d=(await r.json()).result;
+    try{const r=await fetchT('https://api.postcodes.io/postcodes/'+encodeURIComponent(m[1]+m[2]));if(!r.ok)return;const d=(await r.json()).result;
       if(!areaOk(kind,d.latitude,d.longitude)){warn(input,AREA_MSG[kind]+' The address was removed.');input.value=''}else warn(input,'')}catch(e){}};
   window.attachAddr=(input,list,kind)=>{let timer,ctl;manual(input,list);
     /* stop the iPhone / browser "AutoFill address" from filling the collection AND delivery boxes with the same address */
@@ -2357,7 +2360,7 @@ function areaOk(kind,lat,lon){return kind==='from'?inPickup(lat,lon):kind==='to'
               if(!ok){warn(input,AREA_MSG[kind]);return}
               warn(input,'');input.value=(f._pre?f._pre+', ':'')+label(f.properties);input.dispatchEvent(new Event('change'))};list.appendChild(li)});
           list.style.display=items.length?'block':'none';input.setAttribute('aria-expanded',items.length>0);
-        }catch(e){if(e.name!=='AbortError')list.style.display='none'}
+        }catch(e){if(e.name==='AbortError')return;list.innerHTML='';const li=document.createElement('li');li.style.cssText='color:#8A5A00;background:#FFF8E6;cursor:default';li.textContent='Address search is not responding right now. Type the full address with the postcode.';list.appendChild(li);list.style.display='block'}
       },150);
     });
     input.addEventListener('blur',()=>setTimeout(()=>list.style.display='none',150));

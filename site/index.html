@@ -899,6 +899,9 @@ function inPickup(lat,lon){var c=false;for(var i=0,j=PICKUP.length-1;i<PICKUP.le
 })();
 </script>
 <script>
+/* address services are free public ones and sometimes hang: give up after 6 s instead of showing 'Searching' for ever */
+function fetchT(url,opt,ms){opt=opt||{};const c=new AbortController(),outer=opt.signal;let timedOut=false;const t=setTimeout(()=>{timedOut=true;c.abort()},ms||6000);if(outer){if(outer.aborted)c.abort();else outer.addEventListener('abort',()=>c.abort(),{once:true})}return fetch(url,Object.assign({},opt,{signal:c.signal})).catch(e=>{if(timedOut){const x=new Error('Address search is not responding');x.name='TimeoutError';throw x}throw e}).finally(()=>clearTimeout(t))}
+
 /* ---- menu ---- */
 const nav=document.getElementById('nav'),burger=document.getElementById('burger');
 burger.onclick=()=>{const o=nav.classList.toggle('open');burger.setAttribute('aria-expanded',o)};
@@ -926,7 +929,7 @@ async function postcodeSuggest(q,signal){
   const num=(/^((?:flat|unit|apartment)\s+\w+\s+)?\d+[a-z]?\b/i.exec(rest)||[''])[0].trim();
   const words=rest.slice(num.length).trim();
   let lat,lon,town='';
-  try{const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc),{signal:signal});if(!r.ok)return null;
+  try{const r=await fetchT('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc),{signal:signal});if(!r.ok)return null;
     const d=(await r.json()).result;lat=d.latitude;lon=d.longitude;town=d.admin_district||'';}catch(e){if(e.name==='AbortError')throw e;return null}
   const streets=[];let city='',sub='';const add=function(st){if(st&&streets.indexOf(st)<0)streets.push(st)};
   const norm=function(x){return String(x||'').toUpperCase().replace(/\s+/g,'')};
@@ -955,7 +958,7 @@ async function postcodeSuggest(q,signal){
 async function photonSearch(q,signal,key){
   const k=key+'|'+q.toLowerCase();if(AC[k])return AC[k];
   const pcs=await postcodeSuggest(q,signal);if(pcs){AC[k]=pcs;return pcs}
-  const r=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=8&lang=en&lat=51.45&lon=-0.97&location_bias_scale=0.5&bbox=-8.7,49.8,1.9,60.9',{signal:signal});
+  const r=await fetchT('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=8&lang=en&lat=51.45&lon=-0.97&location_bias_scale=0.5&bbox=-8.7,49.8,1.9,60.9',{signal:signal});
   const d=await r.json();AC[k]=d;return d;
 }
 const UK_BBOX='-8.7,49.8,1.9,60.9';
@@ -1001,7 +1004,12 @@ function attach(key){
         });
         list.style.display=items.length?'block':'none';
         input.setAttribute('aria-expanded',items.length>0);
-      }catch(e){if(e.name!=='AbortError')list.style.display='none'}
+      }catch(e){if(e.name==='AbortError')return;
+        /* the address service is down or slow: say so and offer typing the address in, instead of 'Searching' for ever */
+        list.innerHTML='';const li=document.createElement('li');li.style.cssText='color:#8A5A00;background:#FFF8E6;cursor:pointer';
+        li.textContent='Address search is not responding right now. Tap here to type the address in yourself.';
+        li.onmousedown=ev=>{ev.preventDefault();list.style.display='none';const t=document.querySelector('.mtoggle[data-k="'+key+'"]'),m=document.getElementById('m-'+key);if(m&&m.hidden&&t)t.click();const f=document.getElementById('m-'+key+'-line');if(f)f.focus()};
+        list.appendChild(li);list.style.display='block'}
     },150);
   });
   input.addEventListener('blur',()=>setTimeout(()=>list.style.display='none',150));
@@ -1237,7 +1245,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
     if(!/^[A-Z]{1,2}[0-9][0-9A-Z]? [0-9][A-Z]{2}$/.test(pc)){box.textContent='Please check the postcode, for example RG1 1AA.';return}
     b.disabled=true;box.textContent='Checking the postcode…';
     try{
-      var r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc));var d=await r.json();
+      var r=await fetchT('https://api.postcodes.io/postcodes/'+encodeURIComponent(pc));var d=await r.json();
       if(!r.ok||!d.result){box.textContent='We could not find that postcode. Please check it, or email us at contact@prjlogistics.co.uk.';b.disabled=false;return}
       var lat=d.result.latitude,lon=d.result.longitude;
       if(!inArea(k,{geometry:{coordinates:[lon,lat]}})){box.textContent=OUT_MSG[k];b.disabled=false;return}

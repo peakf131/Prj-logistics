@@ -240,6 +240,7 @@ const UrlFetchApp = {
     }
     init.headers['User-Agent'] = 'PRJ-Logistics-Server/1.0 (+https://www.prjlogistics.co.uk)';
     Object.assign(init.headers, opts.headers || {});
+    try { init.signal = AbortSignal.timeout(opts.timeoutMs || 12000); } catch (e) {}   // a service that hangs (e.g. the free address search) must not hang the whole request
     try {
       const r = await fetch(url, init), text = await r.text();
       return { getResponseCode: () => r.status, getContentText: () => text };
