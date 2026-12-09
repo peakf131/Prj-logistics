@@ -86,7 +86,7 @@ reading_body=f'''
     <h2>Where we collect in Reading</h2>
     <p>Reading is our home area, so this is where we can usually respond the fastest. We collect from homes, shops, offices, workshops and business parks across Reading postcodes, including:</p>
     <div class="pc"><span>RG1 Reading town centre</span><span>RG2 Whitley, Green Park, Shinfield</span><span>RG4 Caversham</span><span>RG5 Woodley</span><span>RG6 Earley</span><span>RG7 Theale, Burghfield</span><span>RG30 Southcote, Tilehurst</span><span>RG31 Tilehurst, Calcot</span></div>
-    <p>We also collect around the wider area, roughly from Newbury to Maidenhead and Ascot, including <a href="same-day-courier-wokingham.html">Wokingham, Bracknell and Twyford</a>. From Reading we deliver anywhere up to 200 miles away, for example to London, Heathrow, Oxford, Southampton, Bristol or Birmingham. Further than that? Just ask.</p>
+    <p>We also collect around the wider area, roughly from Newbury to Maidenhead and Ascot, including <a href="same-day-courier-wokingham.html">Wokingham, Bracknell and Twyford</a>. From Reading we deliver anywhere in the UK, for example to London, Heathrow, Oxford, Southampton, Bristol or Birmingham. Further than that? Just ask.</p>
 
     <h2>What we can carry</h2>
     <p>We run long wheelbase (LWB) and short wheelbase (SWB) vans, each taking loads up to approximately 1,100 kg. That covers most same-day work from Reading:</p>
@@ -122,9 +122,9 @@ reading_body=f'''
     <div class="more">More: <a href="faq.html">Same-day courier FAQs</a> &middot; <a href="deliveries.html">Recent deliveries</a> &middot; <a href="insurance.html">Insurance</a> &middot; <a href="terms.html">Terms</a></div>
 '''
 page('same-day-courier-reading.html','Same-day courier in Reading | PRJ Logistics Ltd',
-     'Local same-day van courier in Reading. Price confirmed before we go, no VAT added. LWB and SWB vans up to 1,100 kg, delivering up to 200 miles.',
+     'Local same-day van courier in Reading. Price confirmed before we go, no VAT added. LWB and SWB vans up to 1,100 kg, delivering anywhere in the UK.',
      'Same-day courier in Reading','A local van courier for urgent parcels, parts, pallets and furniture. Collected in Reading and driven straight to the door.',
-     reading_body,service('Same-day courier in Reading',['Reading','Caversham','Woodley','Earley','Tilehurst','Theale','Shinfield'],'Same-day van courier collecting across Reading and delivering up to 200 miles away, with the price confirmed before collection and no VAT added.'))
+     reading_body,service('Same-day courier in Reading',['Reading','Caversham','Woodley','Earley','Tilehurst','Theale','Shinfield'],'Same-day van courier collecting across Reading and delivering anywhere in the UK, with the price confirmed before collection and no VAT added.'))
 
 # ---------------- Wokingham ----------------
 wok_body=f'''
@@ -134,7 +134,7 @@ wok_body=f'''
     <h2>Areas we cover around Wokingham</h2>
     <p>We collect from homes, shops, workshops, offices and business parks across the Wokingham area, including:</p>
     <div class="pc"><span>RG40 Wokingham, Finchampstead</span><span>RG41 Wokingham, Winnersh</span><span>RG12 and RG42 Bracknell</span><span>RG45 Crowthorne</span><span>RG10 Twyford, Wargrave</span><span>Arborfield</span><span>Ascot</span></div>
-    <p>From there we deliver anywhere up to 200 miles away, for example to London, Heathrow, Oxford, Southampton, Bristol or Birmingham. We also cover <a href="same-day-courier-reading.html">all of Reading</a>. Need something further? Ask us and we will tell you straight away whether we can do it.</p>
+    <p>From there we deliver anywhere in the UK, for example to London, Heathrow, Oxford, Southampton, Bristol or Birmingham. We also cover <a href="same-day-courier-reading.html">all of Reading</a>. Need something further? Ask us and we will tell you straight away whether we can do it.</p>
 
     <h2>Typical same-day jobs from Wokingham</h2>
     <p>Most of our Wokingham work is for local businesses that need something moved today, plus private customers with a single large item. For example:</p>
@@ -174,7 +174,7 @@ wok_body=f'''
 page('same-day-courier-wokingham.html','Same-day courier in Wokingham | PRJ Logistics Ltd',
      'Same-day van courier in Wokingham, Bracknell, Winnersh and Twyford. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg.',
      'Same-day courier in Wokingham','Local same-day van deliveries from Wokingham, Bracknell and the villages around, straight to the door.',
-     wok_body,service('Same-day courier in Wokingham',['Wokingham','Bracknell','Winnersh','Crowthorne','Finchampstead','Twyford','Wargrave'],'Same-day van courier collecting across Wokingham and Bracknell and delivering up to 200 miles away, with the price confirmed before collection and no VAT added.'))
+     wok_body,service('Same-day courier in Wokingham',['Wokingham','Bracknell','Winnersh','Crowthorne','Finchampstead','Twyford','Wargrave'],'Same-day van courier collecting across Wokingham and Bracknell and delivering anywhere in the UK, with the price confirmed before collection and no VAT added.'))
 
 # ---------------- Business ----------------
 biz_body=f'''
@@ -206,7 +206,7 @@ biz_body=f'''
     <h2>Urgent jobs and regular runs</h2>
     <p><b>Urgent:</b> call or message us, tell us what is going where, and we give you a price before we go. Collections run Monday to Friday, between 08:00 and 18:00. After 4pm we can often still collect, though same-day delivery is not guaranteed for late bookings.</p>
     <p><b>Regular:</b> if you send on fixed days or to the same places, we can plan a regular run with agreed rates, so you do not need a new quote every time.</p>
-    <p><b>Collection area:</b> around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot. <b>Delivery:</b> anywhere up to 200 miles from Reading, including London, Heathrow, Oxford, Southampton, Bristol and Birmingham.</p>
+    <p><b>Collection area:</b> around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot. <b>Delivery:</b> anywhere in the UK, including London, Heathrow, Oxford, Southampton, Bristol and Birmingham.</p>
 
     <h2>Our vans</h2>
     <p>Long wheelbase (LWB) and short wheelbase (SWB) vans, each taking up to approximately 1,100 kg: from a single urgent box to several pallets. Our vans have no tail lift, so pallets need a forklift, or enough people to unload by hand, at both ends.</p>
@@ -273,7 +273,7 @@ trade_body=f"""
       <li><b>Insured</b> with goods in transit and public liability cover. <a href="insurance.html">Insurance details</a>.</li>
       <li><b>One number</b> for every delivery, answered by the people who run the vans.</li>
     </ul>
-    <p>We collect around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot, and deliver up to 200 miles from Reading.</p>
+    <p>We collect around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot, and deliver anywhere in the UK.</p>
 
     <h2>Questions from merchants</h2>
     <h3>Can the driver call the site before arriving?</h3>
@@ -305,7 +305,7 @@ film_body=f"""
     </ul>
 
     <h2>Studios and locations we cover</h2>
-    <p>We collect around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot, which puts studios in Shinfield, Bray and the wider Thames Valley close to home. We deliver anywhere up to 200 miles from Reading, including London, so a pick-up here can go straight to a studio or location further away.</p>
+    <p>We collect around <a href="same-day-courier-reading.html">Reading</a> and <a href="same-day-courier-wokingham.html">Wokingham</a>, roughly from Newbury to Maidenhead and Ascot, which puts studios in Shinfield, Bray and the wider Thames Valley close to home. We deliver anywhere in the UK, including London, so a pick-up here can go straight to a studio or location further away.</p>
 
     <h2>How booking works</h2>
     <ol>
@@ -389,7 +389,7 @@ TOWNS=[
   areas=['Maidenhead','Windsor','Cookham','Bray','Marlow','Taplow']),
  dict(slug='same-day-courier-newbury.html',town='Newbury',county='Berkshire',
   title='Same-day courier in Newbury | PRJ Logistics Ltd',
-  desc='Same-day van courier in Newbury, Thatcham and Hungerford. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg, up to 200 miles.',
+  desc='Same-day van courier in Newbury, Thatcham and Hungerford. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg, UK-wide.',
   sub='Same-day van deliveries from Newbury, Thatcham and West Berkshire, straight to the door.',
   intro="Newbury is straight down the A4 and M4 from our base in Reading, so we cover West Berkshire every week. We collect from business parks, workshops, farms and homes and drive the load straight to the delivery address, with no depot and no transfers on the way.",
   pcs=['RG14 Newbury','RG18 and RG19 Thatcham','RG17 Hungerford, Lambourn','RG20 villages around Newbury','RG7 Theale, Burghfield'],
@@ -404,7 +404,7 @@ TOWNS=[
   areas=['Newbury','Thatcham','Hungerford','Lambourn','Theale']),
  dict(slug='same-day-courier-basingstoke.html',town='Basingstoke',county='Hampshire',
   title='Same-day courier in Basingstoke | PRJ Logistics Ltd',
-  desc='Same-day van courier in Basingstoke, Chineham and Tadley. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg, up to 200 miles.',
+  desc='Same-day van courier in Basingstoke, Chineham and Tadley. Clear price before we go, no VAT added, LWB and SWB vans up to 1,100 kg, UK-wide.',
   sub='Same-day van deliveries from Basingstoke and north Hampshire, straight to the door.',
   intro="Basingstoke is about sixteen miles south of Reading on the A33, so north Hampshire is a normal part of our area. We collect from industrial estates, offices, shops and homes and drive the load straight to the delivery address, usually the same day.",
   pcs=['RG21 Basingstoke town centre','RG22 Basingstoke south and west','RG23 Oakley, Kempshott','RG24 Chineham, Old Basing, Daneshill','RG26 Tadley','RG27 Hook'],
@@ -414,7 +414,7 @@ TOWNS=[
         ('Pallets and trade materials','to building sites and yards. Our vans have no tail lift, so a forklift, or enough people to unload by hand, is needed at both ends.'),
         ('Print, displays and event kit','to venues and exhibitions on deadline.')],
   routes='From Basingstoke we deliver to Reading, Southampton, Winchester and Portsmouth, into London and to Heathrow, and along the M3 and M4.',
-  faq=[('Do you cover Hampshire as well as Berkshire?','Yes. North Hampshire, including Basingstoke, Hook and Tadley, is part of our regular area, and we deliver anywhere up to 200 miles away.'),
+  faq=[('Do you cover Hampshire as well as Berkshire?','Yes. North Hampshire, including Basingstoke, Hook and Tadley, is part of our regular area, and we deliver anywhere in the UK.'),
        ('Can you deliver from Basingstoke to Southampton port or the south coast?','Yes. Tell us the exact address and any booking or gate details, and we reply with the price and a delivery time.')],
   areas=['Basingstoke','Chineham','Old Basing','Tadley','Hook']),
 ]
@@ -430,7 +430,7 @@ def town_body(t):
     <h2>Where we collect around {T}</h2>
     <div class="pc">{pcs}</div>
     <p>{t["places"]}</p>
-    <p>{t["routes"]} We deliver anywhere up to 200 miles away. Need something further? Ask and we will tell you straight away.</p>
+    <p>{t["routes"]} We deliver anywhere in the UK.</p>
 
     <h2>Typical same-day jobs from {T}</h2>
     <ul>
@@ -457,7 +457,7 @@ def town_body(t):
 '''
 for t in TOWNS:
     page(t['slug'],t['title'],t['desc'],f"Same-day courier in {t['town']}",t['sub'],town_body(t),
-         service(f"Same-day courier in {t['town']}",t['areas'],f"Same-day van courier collecting across {t['town']} and {t['county']} and delivering up to 200 miles away, with the price confirmed before collection and no VAT added."))
+         service(f"Same-day courier in {t['town']}",t['areas'],f"Same-day van courier collecting across {t['town']} and {t['county']} and delivering anywhere in the UK, with the price confirmed before collection and no VAT added."))
 
 # ---------------- 404: a friendly page instead of the IONOS error (not indexed) ----------------
 nf_body=f'''
@@ -500,7 +500,7 @@ def ind_body():
         rows+=f'      <div><div class="ic" aria-hidden="true"></div><h3>{H.escape(name)}</h3><p>{H.escape(txt)}</p>{more}</div>\n'
     rows+='    </div>\n'
     return f'''
-    <p>We are a small van courier from Reading, and most of our work is for businesses. Every job gets its own van and a clear price before we go: one van, one load, straight to the door, up to 200 miles away. We are not VAT registered, so no VAT is added to the price you agree.</p>
+    <p>We are a small van courier from Reading, and most of our work is for businesses. Every job gets its own van and a clear price before we go: one van, one load, straight to the door, anywhere in the UK. We are not VAT registered, so no VAT is added to the price you agree.</p>
 {cta('Not sure if we can help your business?','Tell us what you move and where. We reply with a clear price.')}
 {rows}
     <h2>What every industry gets</h2>

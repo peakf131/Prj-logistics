@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRJ Logistics Ltd | Same-day courier in Reading and Wokingham</title>
-<meta name="description" content="PRJ Logistics: same-day courier service based around Reading and Wokingham, covering Reading, Wokingham and the surrounding area with LWB and SWB vans.">
+<title>PRJ Logistics Ltd | Same-day courier in Reading &amp; Wokingham, UK-wide delivery</title>
+<meta name="description" content="PRJ Logistics: same-day van courier based in Reading and Wokingham. We collect locally and deliver anywhere in the UK, with LWB and SWB vans and the price agreed before we go.">
 <link rel="canonical" href="https://www.prjlogistics.co.uk/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PRJ Logistics Ltd">
-<meta property="og:title" content="PRJ Logistics Ltd | Same-day courier, Reading &amp; Wokingham">
-<meta property="og:description" content="Same-day and next-day van courier from Reading and Wokingham, covering Reading, Wokingham and the surrounding area. Get a quote and track your delivery online.">
+<meta property="og:title" content="PRJ Logistics Ltd | Same-day courier UK-wide, based in Reading &amp; Wokingham">
+<meta property="og:description" content="Same-day and next-day van courier from Reading and Wokingham, delivering anywhere in the UK. Get a quote and track your delivery online.">
 <meta property="og:url" content="https://www.prjlogistics.co.uk/">
 <meta property="og:image" content="https://www.prjlogistics.co.uk/og-image-v2.jpg">
 <meta property="og:image:width" content="1200">
@@ -303,7 +303,14 @@ input:focus,select:focus,textarea:focus{border-color:#77B72B!important;box-shado
 .ico,.fic{background:var(--grad)!important}
 footer{background:radial-gradient(120% 90% at 50% 100%,#15284A 0%,#040C18 65%)!important}
 .tabbar{background:#040C18!important}
-.hero{background:#040C18!important}footer{background:#040C18!important}
+.hero{background:radial-gradient(110% 60% at 50% 0%,#1C3866 0%,#0D1F3D 38%,#040C18 78%)!important}footer{background:#040C18!important}
+.hero::before{display:none!important}   /* plain blue glow like our Instagram posts, no icon pattern */
+/* hero text in the style of our Instagram posts: bold condensed capitals + plain Arial underneath */
+@font-face{font-family:'PRJ Head';src:url(prj-head.woff) format('woff');font-weight:700;font-style:normal;font-display:swap}
+.hero h1.hhead{font:700 clamp(2rem,3.6vw,3.1rem)/1.04 'PRJ Head','DejaVu Sans Condensed',Arial,sans-serif;text-transform:uppercase;letter-spacing:-.01em}
+.hero h1.hhead .where{display:block;color:#77B72B;white-space:nowrap;margin-top:.04em}
+.hero .tagline{font:400 1.3rem/1.4 Arial,Helvetica,sans-serif;color:#D5DEEA;letter-spacing:0;margin:14px 0 12px}
+.hero .lead{font-family:Arial,Helvetica,sans-serif}
 .mshort,.cbar{display:none}
 @media (max-width:640px){.hero .lead,.hero .badges,.dlong{display:none!important}.mshort{display:block}}
 @media (max-width:820px){.float{display:none!important}
@@ -340,7 +347,7 @@ body{padding-bottom:76px}}
  "image": "https://www.prjlogistics.co.uk/og-image-v2.jpg",
  "telephone": "+44 7749 818335",
  "email": "contact@prjlogistics.co.uk",
- "description": "Same-day van courier based in Reading and Wokingham. LWB and SWB vans up to 1,100 kg, deliveries up to 200 miles from Reading. Price confirmed before we go, no VAT added.",
+ "description": "Same-day van courier based in Reading and Wokingham. LWB and SWB vans up to 1,100 kg, deliveries anywhere in the UK. Price confirmed before we go, no VAT added.",
  "address": {
   "@type": "PostalAddress",
   "addressLocality": "Reading",
@@ -513,9 +520,9 @@ body{padding-bottom:76px}}
 <path d="M39 11 h10 l8 8 v7 h-18 z" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><path d="M42 14 h6 l4 4 h-10 z" fill="#77B72B"/>
 <circle cx="13" cy="28" r="5" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><circle cx="47" cy="28" r="5" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/></g>
 </svg>
-      <h1 style="font-size:clamp(2.2rem,3.9vw,3.3rem)">Same-day courier in <span style="white-space:nowrap">Reading and</span> Wokingham</h1>
-      <p class="tagline" style="font:600 1.45rem 'Barlow Condensed',sans-serif;color:var(--yellow);letter-spacing:.02em;margin:6px 0 10px">Local drivers. Same-day delivery. No surprises.</p>
-      <p class="lead">Tell us where to collect and where to deliver. We confirm a clear price before we go, with no VAT added, then a friendly local driver takes your load straight to the door. LWB and SWB vans up to 1,100 kg, delivering up to 200 miles from Reading.</p>
+      <h1 class="hhead">Same-day courier <span class="where">UK-wide</span></h1>
+      <p class="tagline">Based in Reading &amp; Wokingham. We collect locally and deliver anywhere in the UK.</p>
+      <p class="lead">Tell us where to collect and where to deliver. We confirm a clear price before we go, with no VAT added, then a friendly local driver takes your load straight to the door. LWB and SWB vans up to 1,100 kg, delivering anywhere in the UK.</p>
       <div class="badges"><span>Local. Reliable. Professional.</span><span>Price agreed before we go</span><span>Reading, Wokingham and surrounding area</span></div>
     </div>
 
@@ -523,7 +530,7 @@ body{padding-bottom:76px}}
       <h2>Where is it going?</h2>
       <div class="hints" id="hints"><small class="mshort">Type an address or postcode and pick it from the list. No sign-up needed.</small>
       <small class="dlong">Type the address or postcode with the house number or name (e.g. Oak Cottage), or a place such as a business park, and choose it from the list. No sign-up needed.</small>
-      <small class="dlong" style="display:block;margin-top:4px">We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot, and deliver up to 200 miles from Reading.</small></div>
+      <small class="dlong" style="display:block;margin-top:4px">We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot, and deliver anywhere in the UK.</small></div>
       <label for="from">Collect it from:</label>
       <div class="field"><input id="from" autocomplete="off" placeholder="e.g. 14 Broad Street, Reading RG1 1AA" role="combobox" aria-expanded="false"><ul class="sug" id="sug-from" role="listbox"></ul></div>
       <p class="addrx" id="x-from" hidden role="alert"></p>
@@ -631,8 +638,8 @@ body{padding-bottom:76px}}
       <div class="msg r"><figure class="av"><img src="pawel-jasinski-director-prj-logistics.webp" alt="Paweł Jasinski, Director of PRJ Logistics" width="72" height="72" loading="lazy"><figcaption><b>Paweł Jasinski</b><span>Director</span></figcaption></figure><blockquote class="bub">&ldquo;Over time we learned how to look after customers and how the whole business works. So we built our own company: a local courier that businesses in Reading and Wokingham can always count on.&rdquo;</blockquote></div>
     </div>
     <div class="cols">
-      <div class="stat"><div class="n">Same day</div><p>Urgent collections around Reading and Wokingham, usually delivered the same day, up to 200 miles away. After 4pm we can still collect, but same-day delivery is not guaranteed.</p></div>
-      <div class="stat"><div class="n">Local first</div><p>Based in Reading. We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot and deliver up to 200 miles from Reading. Further away? Just ask.</p></div>
+      <div class="stat"><div class="n">Same day</div><p>Urgent collections around Reading and Wokingham, usually delivered the same day, anywhere in the UK. After 4pm we can still collect, but same-day delivery is not guaranteed.</p></div>
+      <div class="stat"><div class="n">Local first</div><p>Based in Reading. We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot and deliver anywhere in the UK.</p></div>
     </div>
   </div>
 </section>
@@ -737,15 +744,15 @@ body{padding-bottom:76px}}
 <section id="coverage" class="alt">
   <div class="wrap">
     <h2>Where we work</h2>
-    <p class="sub">We collect locally around Reading and Wokingham, and deliver up to 200 miles from Reading.</p>
+    <p class="sub">We collect locally around Reading and Wokingham, and deliver anywhere in the UK.</p>
     <div class="zones">
       <div class="zone main"><h3>Reading</h3><p>Our home area for collections. Fastest response times.</p></div>
       <div class="zone main"><h3>Wokingham</h3><p>Including Bracknell, Twyford and surrounding villages.</p></div>
-      <div class="zone"><h3>Deliveries further afield</h3><p>Oxford, London, Southampton, Bristol, Birmingham and beyond, up to 200 miles from Reading.</p></div>
+      <div class="zone"><h3>Deliveries further afield</h3><p>London, Birmingham, Manchester, Glasgow and everywhere in between.</p></div>
     </div>
     <div class="reach">
-      <div id="reachmap" role="img" aria-label="Map showing our collection area around Reading and Wokingham and our 200 mile delivery area around Reading"></div>
-      <p class="note"><b>Collection: our local area around Reading and Wokingham</b> (yellow area). <b>Delivery: up to 200 miles from Reading</b> (green area, within the UK). The dashed circles mark our 5 mile home area, where we respond fastest. Further away? Just ask.</p>
+      <div id="reachmap" role="img" aria-label="Map showing our collection area around Reading and Wokingham and our UK-wide delivery area"></div>
+      <p class="note"><b>Collection: our local area around Reading and Wokingham</b> (yellow area). <b>Delivery: anywhere in the UK</b> (green area). The dashed circles mark our 5 mile home area, where we respond fastest. Further away? Just ask.</p>
         <p class="note" style="margin-top:8px">Same-day courier in: <a href="same-day-courier-reading.html">Reading</a> &middot; <a href="same-day-courier-wokingham.html">Wokingham</a> &middot; <a href="same-day-courier-bracknell.html">Bracknell</a> &middot; <a href="same-day-courier-slough.html">Slough</a> &middot; <a href="same-day-courier-maidenhead.html">Maidenhead</a> &middot; <a href="same-day-courier-newbury.html">Newbury</a> &middot; <a href="same-day-courier-basingstoke.html">Basingstoke</a></p>
       <p class="note">For business: <a href="industries.html">industries we serve</a> &middot; <a href="courier-for-business.html">courier for business</a> &middot; <a href="courier-for-builders-merchants.html">trade deliveries</a> &middot; <a href="courier-for-film-tv-production.html">film and TV</a></p>
     </div>
@@ -797,7 +804,7 @@ body{padding-bottom:76px}}
     <details><summary>How quickly can you collect?</summary><p>For local jobs around Reading and Wokingham we can often collect within hours. Call us, message us on WhatsApp or email us for urgent requests, and we will tell you straight away what is possible. Collections after 4pm are possible, but we cannot guarantee delivery the same day.</p></details>
     <details><summary>What can you carry?</summary><p>Anything that fits in one of our LWB or SWB vans: boxes, parcels, pallets, equipment and trade goods. Tell us the size and weight and we will pick the right van. Our vans have no tail lift, so pallets need a forklift (or loading by hand) at both ends.</p></details>
     <details><summary>What can&rsquo;t you carry?</summary><p>We do not carry hazardous or dangerous goods, including flammable liquids, fuel, gas cylinders, chemicals, corrosives, explosives and fireworks. We also cannot take weapons, ammunition, illegal or prohibited items, or anything that is unsafe to transport. Not sure about your load? Ask us before you book and we will tell you.</p></details>
-    <details><summary>Do you go outside Reading and Wokingham?</summary><p>We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot and deliver up to 200 miles from Reading. Further away? Just ask. Send an enquiry or email us and we will tell you if we can help.</p></details>
+    <details><summary>Do you go outside Reading and Wokingham?</summary><p>We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot and deliver anywhere in the UK. Send an enquiry or email us and we will tell you if we can help.</p></details>
     <details><summary>When do I find out the price?</summary><p>Before we collect. We confirm the price with you first, so there are no surprises.</p></details>
     <details><summary>Can I get regular deliveries?</summary><p>Of course. Businesses with repeat deliveries can arrange regular bookings. See Partnership above.</p></details>
   </div>
@@ -845,7 +852,7 @@ var PICKUP=[[51.4215,-1.3794],[51.4348,-1.377],[51.4471,-1.3729],[51.4555,-1.369
 function inPickup(lat,lon){var c=false;for(var i=0,j=PICKUP.length-1;i<PICKUP.length;j=i++){var a=PICKUP[i],b=PICKUP[j];if(((a[0]>lat)!==(b[0]>lat))&&(lon<(b[1]-a[1])*(lat-a[0])/(b[0]-a[0])+a[1]))c=!c}return c}
 (function(){
   var el=document.getElementById('reachmap');if(!el)return;if(!window.L){el.parentNode.removeChild(el);return}
-  var c=[51.4543,-0.9781],w=[51.4112,-0.8335],DELIVER=200,COLLECT=10;
+  var c=[51.4543,-0.9781],w=[51.4112,-0.8335],DELIVER=900,COLLECT=10;
   var m=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(c,6);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);
   /* points of a circle around Reading, as [lon,lat] */
@@ -911,14 +918,14 @@ document.getElementById('yr').textContent=new Date().getFullYear();
 /* ---- address search (Photon / OpenStreetMap, free, no key) ---- */
 const GEOCODE='https://photon.komoot.io/api/';
 /* address search helper: remembers answers, asks the server only once per text.
-   All addresses are listed; a collection address outside our collection area (or a delivery address more than 200 miles from Reading) is refused with a message when it is chosen. */
+   All addresses are listed; a collection address outside our collection area (deliveries go anywhere in the UK) is refused with a message when it is chosen. */
 const AC={};
-const AREA={from:{max:10},to:{max:200}};
-const CENTRES={from:[[51.4543,-0.9781,15],[51.4112,-0.8335,10]],to:[[51.4543,-0.9781,200]]};
+const AREA={from:{max:10},to:{max:900}};   // deliveries: anywhere in the UK
+const CENTRES={from:[[51.4543,-0.9781,15],[51.4112,-0.8335,10]],to:[[51.4543,-0.9781,900]]};
 function milesApart(a,b){const R=3958.8,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;
   const x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function inArea(key,f){const p=[f.geometry.coordinates[1],f.geometry.coordinates[0]];return key==='from'?inPickup(p[0],p[1]):CENTRES[key].some(c=>milesApart(c,p)<=c[2])}
-const OUT_MSG={from:'Sorry, we do not collect parcels in this area. We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot. Please choose a different collection address, or email us at contact@prjlogistics.co.uk if you need something further away.',to:'Sorry, this address is outside our delivery range of 200 miles from Reading. Please email us at contact@prjlogistics.co.uk and we will see if we can help.'};
+const OUT_MSG={from:'Sorry, we do not collect parcels in this area. We collect in our local area around Reading and Wokingham, roughly from Newbury to Maidenhead and Ascot. Please choose a different collection address, or email us at contact@prjlogistics.co.uk if you need something further away.',to:'Sorry, we deliver within the UK only. Please email us at contact@prjlogistics.co.uk about deliveries abroad.'};
 /* If the text contains a UK postcode (e.g. "RG31 7DY 35" or "35 rg317dy"), find the street(s) at that postcode
    and suggest "35 Street, Town, RG31 7DY" straight away. Returns null when there is no postcode in the text. */
 const PC_RE=/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i;
