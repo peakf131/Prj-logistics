@@ -1,7 +1,7 @@
 // PRJ Logistics: lets the site open like an app and keep working when the signal drops.
 // Stops + Skaner (the van apps) open from the phone straight away with no signal: pages, map/scanner libraries and
 // the street-map pieces you have looked at are kept on the phone. Nothing waits more than a few seconds for the internet.
-const CACHE = 'prj-v13', LIB = 'prj-lib-v1', TILES = 'prj-tiles-v1', MAX_TILES = 3000;
+const CACHE = 'prj-v14', LIB = 'prj-lib-v1', TILES = 'prj-tiles-v1', MAX_TILES = 3000;
 const SHELL = ['./', 'index.html', 'privacy.html', 'track.html', 'insurance.html', 'deliveries.html', 'manifest.webmanifest', 'icon-192-v2.png',
   'stops.html', 'skaner.html', 'stops.webmanifest', 'skaner.webmanifest', 'prj-logistics-logo.webp'];
 const LIBS = [
@@ -14,6 +14,10 @@ const LIBS = [
 ];
 const LIB_HOSTS = /^(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|tessdata\.projectnaptha\.com)$/;
 const TILE_HOSTS = /^(tile\.openstreetmap\.org|[abc]\.tile\.openstreetmap\.org|server\.arcgisonline\.com)$/;
+const NO_SIGNAL = '<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>No signal</title>' +
+  '<body style="font:18px system-ui,sans-serif;background:#0E1726;color:#fff;display:grid;place-items:center;min-height:90vh;text-align:center;margin:0;padding:20px">' +
+  '<div><div style="font-size:48px">📴</div><b>No signal</b><p style="color:#c9d3df">This page has not been saved on the phone yet.<br>Open it once with good signal or Wi-Fi – after that it works offline.</p>' +
+  '<button onclick="location.reload()" style="font:600 18px system-ui;background:#77B72B;border:0;border-radius:12px;padding:14px 26px">Try again</button></div>';
 // one missing file must not stop the rest being saved
 const keep = (name, urls, mode) => caches.open(name).then(c => Promise.all(urls.map(u =>
   fetch(u, mode ? { mode } : {}).then(r => (r.ok ? c.put(u, r) : null)).catch(() => null))));
@@ -60,7 +64,12 @@ self.addEventListener('fetch', e => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); }
       return res;
     });
-    if (!saved) return net.catch(() => (r.mode === 'navigate' ? caches.match('index.html') : Response.error()));
+    if (!saved) {
+      if (r.mode !== 'navigate') return net.catch(() => Response.error());
+      // page never opened before and the signal is too weak: after 12 s show a short "no signal" page instead of loading for ever
+      const slow = new Promise(res => setTimeout(() => res(new Response(NO_SIGNAL, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })), 12000));
+      return Promise.race([net.catch(() => caches.match('index.html').then(m => m || new Response(NO_SIGNAL, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))), slow]);
+    }
     net.catch(() => {});
     return Promise.race([net.catch(() => saved), new Promise(res => setTimeout(() => res(saved), 3500))]);
   })());
