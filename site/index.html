@@ -343,6 +343,11 @@ html.xmas .xsnow{display:block;position:absolute;inset:0 0 120px;pointer-events:
 .xsnow i:nth-child(1){background-image:radial-gradient(circle 1.6px at 50% 50%,rgba(255,255,255,0.75) 98%,transparent),radial-gradient(circle 1.2px at 50% 50%,rgba(255,255,255,0.6) 98%,transparent);background-size:120px 130px,170px 190px;background-position:10px 20px,70px 90px;animation-duration:14s}
 .xsnow i:nth-child(2){background-image:radial-gradient(circle 2.4px at 50% 50%,rgba(255,255,255,0.55) 98%,transparent),radial-gradient(circle 2px at 50% 50%,rgba(255,255,255,0.45) 98%,transparent);background-size:210px 230px,260px 250px;background-position:40px 60px,150px 10px;animation-duration:10s}
 .xsnow i:nth-child(3){background-image:radial-gradient(circle 3.2px at 50% 50%,rgba(255,255,255,0.35) 98%,transparent);background-size:330px 350px;background-position:90px 120px;animation-duration:7.5s;filter:blur(.6px)}
+/* Christmas: the road van carries a tree on the roof, its lights twinkle */
+.vanrun .xtree{display:none}html.xmas .vanrun .xtree{display:inline}html.xmas .vanrun svg{overflow:visible}
+.xl{animation:xtw 1.1s ease-in-out infinite alternate}.xl.b{animation-delay:.55s}
+@keyframes xtw{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.xl{animation:none}}
 @keyframes xfall{from{transform:translate3d(0,0,0)}to{transform:translate3d(-40px,400px,0)}}
 @media(prefers-reduced-motion:reduce){.xsnow i{animation:none}}
 .mshort,.cbar{display:none}
@@ -525,6 +530,14 @@ body{padding-bottom:76px}}
     <div class="vanrun">
       <svg viewBox="0 0 260 110" width="260" height="110">
         <g class="bob">
+          <g class="xtree">
+            <rect x="24" y="-6" width="16" height="7" rx="2" fill="#6B4423"/>
+            <path d="M38 8 L38 -20 L66 -13 L61 -20 L98 -10 L93 -16 L130 -6 L125 -11 L176 -3 L130 3 L134 8 Z" fill="#1F7A35"/>
+            <path d="M40 -15 L64 -10 M62 -4 L96 -6 M98 1 L128 -1" stroke="#2FA34A" stroke-width="2" stroke-linecap="round"/>
+            <rect x="74" y="-15" width="5" height="23" rx="1" fill="#0A1424"/><rect x="138" y="-7" width="5" height="15" rx="1" fill="#0A1424"/>
+            <circle class="xl" cx="50" cy="-8" r="2.4" fill="#FFD54A"/><circle class="xl b" cx="88" cy="-4" r="2.4" fill="#E53935"/><circle class="xl" cx="108" cy="-8" r="2.4" fill="#4FC3F7"/>
+            <circle class="xl b" cx="60" cy="2" r="2.4" fill="#4FC3F7"/><circle class="xl" cx="120" cy="1" r="2.4" fill="#FFD54A"/><circle class="xl b" cx="156" cy="-3" r="2.2" fill="#E53935"/>
+          </g>
           <path d="M10 82V16Q10 8 18 8H182Q194 8 202 17L222 44L246 50Q254 52 254 62V82Z" fill="#fff"/>
           <rect x="10" y="72" width="244" height="10" fill="#0A1424"/>
           <rect x="10" y="60" width="238" height="5" fill="#77B72B"/>
