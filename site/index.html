@@ -344,6 +344,11 @@ footer{background:radial-gradient(120% 90% at 50% 100%,#15284A 0%,#040C18 65%)!i
 .hero .tagline{font-size:15px!important;line-height:1.45!important;margin-top:12px!important}
 @media(min-width:861px){.hero .tagline{font-size:18px!important}}
 @media(prefers-reduced-motion:reduce){.hero .hlogo,.hero h1.hplain .l1,.hero h1.hplain .ukw{animation:none}}
+/* our logo sitting above the address box, with the same shadow as the big logo */
+.tool#quote{position:relative;margin-top:96px}
+.tool#quote .tlogo{position:absolute;left:50%;top:-88px;transform:translateX(-50%);width:180px;height:auto;pointer-events:none;filter:drop-shadow(0 8px 14px rgba(0,0,0,.75)) drop-shadow(0 3px 4px rgba(0,0,0,.6));animation:fadeUp .6s ease-out 1.6s both}
+@media(max-width:860px){.tool#quote{margin-top:86px}.tool#quote .tlogo{width:160px;top:-78px}}
+@media(prefers-reduced-motion:reduce){.tool#quote .tlogo{animation:none}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hero h1.hhead .l1,.hero h1.hhead .where,.hero .tagline,.hero .lead,.hero .heromap,.hero h1.hhead .l1::before,.hero h1.hhead .where::before{animation:none}.hero h1.hhead .l1::before,.hero h1.hhead .where::before{display:none}}
 .hero{overflow-x:clip}
@@ -589,6 +594,7 @@ body{padding-bottom:76px}}
     </div>
 
     <div class="tool" id="quote">
+      <img class="tlogo" src="prj-logistics-logo.webp" width="340" height="144" alt="" aria-hidden="true">
       <h2>Where is it going?</h2>
       <div class="hints" id="hints"><small class="mshort">Type an address or postcode and pick it from the list. No sign-up needed.</small>
       <small class="dlong">Type the address or postcode with the house number or name (e.g. Oak Cottage), or a place such as a business park, and choose it from the list. No sign-up needed.</small>
