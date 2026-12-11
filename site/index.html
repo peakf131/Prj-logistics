@@ -333,10 +333,10 @@ footer{background:radial-gradient(120% 90% at 50% 100%,#15284A 0%,#040C18 65%)!i
 @media(prefers-reduced-motion:reduce){.hero .heromap .hvan,.hero .heromap .spd{animation:none}}
 /* first view: our logo appears, then the headline drives in, then the UK-wide line */
 .hero .hlogo{display:block;width:min(52%,230px);height:auto;margin:0 0 18px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.75)) drop-shadow(0 3px 4px rgba(0,0,0,.6));animation:logoIn .7s cubic-bezier(.2,.8,.2,1) both}
-.hero h1.hplain{font:700 44px/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;text-transform:uppercase;letter-spacing:.01em;color:#fff;margin:0}
+.hero h1.hplain{font:700 44px/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;text-transform:uppercase;letter-spacing:.01em;color:#fff;margin:0;text-shadow:0 6px 14px rgba(0,0,0,.7),0 2px 4px rgba(0,0,0,.55)}
 .hero h1.hplain .l1{display:block;animation:driveIn .75s cubic-bezier(.2,.9,.25,1) .75s both}
 .hero h1.hplain .ukw{display:flex;align-items:center;gap:10px;margin-top:12px;font:700 13px/1 Barlow,Arial,sans-serif;letter-spacing:.3em;color:#77B72B;animation:fadeUp .6s ease-out 1.2s both}
-.hero h1.hplain .ukw i{width:28px;height:16px;flex:none;background:linear-gradient(#77B72B 0 24%,transparent 24% 38%,#77B72B 38% 62%,transparent 62% 76%,#77B72B 76%);clip-path:polygon(0 0,100% 0,100% 100%,30% 100%)}
+.hero h1.hplain .ukw i{filter:drop-shadow(0 3px 4px rgba(0,0,0,.6));width:28px;height:16px;flex:none;background:linear-gradient(#77B72B 0 24%,transparent 24% 38%,#77B72B 38% 62%,transparent 62% 76%,#77B72B 76%);clip-path:polygon(0 0,100% 0,100% 100%,30% 100%)}
 .hero .tagline{animation-delay:1.4s!important}.hero .lead{animation-delay:1.55s!important}
 @keyframes logoIn{0%{opacity:0;clip-path:inset(-30px 100% -30px -30px);transform:translateX(-24px)}60%{opacity:1}100%{opacity:1;clip-path:inset(-30px -30px -30px -30px);transform:none}}
 @media(min-width:861px){.hero h1.hplain{font-size:58px}.hero h1.hplain .ukw{font-size:15px;margin-top:14px}.hero h1.hplain .ukw i{width:32px;height:18px}}
