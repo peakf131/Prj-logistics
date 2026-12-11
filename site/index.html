@@ -333,8 +333,11 @@ footer{background:radial-gradient(120% 90% at 50% 100%,#15284A 0%,#040C18 65%)!i
 @media(prefers-reduced-motion:reduce){.hero .heromap .hvan,.hero .heromap .spd{animation:none}}
 /* headline as the poster graphic */
 .hero h1.himg{margin:6px 0 0;line-height:0}
-.hero h1.himg img{display:block;width:min(80%,400px);height:auto;animation:driveIn .75s cubic-bezier(.2,.9,.25,1) .15s both}
+.hero h1.himg img{display:block;width:min(80%,420px);height:auto;animation:driveIn .75s cubic-bezier(.2,.9,.25,1) .15s both}
 @media(max-width:860px){.hero h1.himg img{width:min(78%,320px)}}
+.hero h1.himg .ukw{display:inline-flex;align-items:center;gap:12px;margin-top:16px;font:700 1.05rem/1 Barlow,Arial,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#77B72B;animation:fadeUp .6s ease-out .55s both}
+.hero h1.himg .ukw i{width:34px;height:20px;background:linear-gradient(#77B72B 0 24%,transparent 24% 38%,#77B72B 38% 62%,transparent 62% 76%,#77B72B 76%);clip-path:polygon(0 0,100% 0,100% 100%,30% 100%)}
+
 @media(prefers-reduced-motion:reduce){.hero h1.himg img{animation:none}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hero h1.hhead .l1,.hero h1.hhead .where,.hero .tagline,.hero .lead,.hero .heromap,.hero h1.hhead .l1::before,.hero h1.hhead .where::before{animation:none}.hero h1.hhead .l1::before,.hero h1.hhead .where::before{display:none}}
@@ -573,7 +576,7 @@ body{padding-bottom:76px}}
 <path d="M39 11 h10 l8 8 v7 h-18 z" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><path d="M42 14 h6 l4 4 h-10 z" fill="#77B72B"/>
 <circle cx="13" cy="28" r="5" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><circle cx="47" cy="28" r="5" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><g class="xhat"><path d="M18 3 C 20 -8, 30 -14, 40 -9 C 34 -9, 32 -4, 34 3 Z" fill="#D7263D"/><rect x="15" y="0" width="22" height="6" rx="3" fill="#fff"/><circle cx="41" cy="-9" r="3.4" fill="#fff"/></g></g></g>
 </svg>
-      <h1 class="hhead himg"><img src="hero-title.webp" width="802" height="354" alt="Same-day courier UK-wide" fetchpriority="high"></h1>
+      <h1 class="hhead himg"><img src="hero-title2.webp" width="802" height="247" alt="Same-day courier" fetchpriority="high"><span class="ukw"><i aria-hidden="true"></i>UK-wide delivery</span></h1>
       <p class="tagline">Based in Reading &amp; Wokingham. We collect locally and deliver anywhere in the UK.</p>
       <p class="lead">Tell us where to collect and where to deliver. We confirm a clear price before we go, with no VAT added, then a friendly local driver takes your load straight to the door. LWB and SWB vans up to 1,100 kg, delivering anywhere in the UK.</p>
       <div class="badges"><span>Local. Reliable. Professional.</span><span>Price agreed before we go</span><span>Collect locally, deliver UK-wide</span></div>
