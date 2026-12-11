@@ -34,7 +34,7 @@ if(q?q[1]==='1':(m===11||(m===0&&n<=6)))document.documentElement.classList.add('
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--blue:#0A1424;--blue-d:#040C18;--yellow:#77B72B;--ink:#0E1726;--grey:#EEF2EC;--line:#D9DFD6;--white:#fff;--r:12px}
 *{box-sizing:border-box;margin:0}
@@ -331,14 +331,16 @@ footer{background:radial-gradient(120% 90% at 50% 100%,#15284A 0%,#040C18 65%)!i
 @keyframes vanIn{0%{transform:translateX(-420px)}70%{transform:translateX(8px)}85%{transform:translateX(-2px) rotate(-1.5deg)}100%{transform:none}}
 @keyframes vanSpd{0%,55%{transform:scaleX(2.6);opacity:1}100%{transform:scaleX(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.hero .heromap .hvan,.hero .heromap .spd{animation:none}}
-/* headline as the poster graphic */
-.hero h1.himg{margin:6px 0 0;line-height:0}
-.hero h1.himg img{display:block;width:min(80%,420px);height:auto;animation:driveIn .75s cubic-bezier(.2,.9,.25,1) .15s both}
-@media(max-width:860px){.hero h1.himg img{width:min(78%,320px)}}
-.hero h1.himg .ukw{display:inline-flex;align-items:center;gap:12px;margin-top:16px;font:700 1.05rem/1 Barlow,Arial,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#77B72B;animation:fadeUp .6s ease-out .55s both}
-.hero h1.himg .ukw i{width:34px;height:20px;background:linear-gradient(#77B72B 0 24%,transparent 24% 38%,#77B72B 38% 62%,transparent 62% 76%,#77B72B 76%);clip-path:polygon(0 0,100% 0,100% 100%,30% 100%)}
-
-@media(prefers-reduced-motion:reduce){.hero h1.himg img{animation:none}}
+/* first view: our logo appears, then the headline drives in, then the UK-wide line */
+.hero .hlogo{display:block;width:min(52%,230px);height:auto;margin:0 0 18px;animation:logoIn .7s cubic-bezier(.2,.8,.2,1) both}
+.hero h1.hplain{font:700 clamp(2.6rem,4.8vw,4rem)/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;text-transform:uppercase;letter-spacing:.01em;color:#fff;margin:0}
+.hero h1.hplain .l1{display:block;animation:driveIn .75s cubic-bezier(.2,.9,.25,1) .75s both}
+.hero h1.hplain .ukw{display:flex;align-items:center;gap:12px;margin-top:14px;font:600 1.02rem/1 Barlow,Arial,sans-serif;letter-spacing:.32em;color:#77B72B;animation:fadeUp .6s ease-out 1.2s both}
+.hero h1.hplain .ukw i{width:34px;height:20px;flex:none;background:linear-gradient(#77B72B 0 24%,transparent 24% 38%,#77B72B 38% 62%,transparent 62% 76%,#77B72B 76%);clip-path:polygon(0 0,100% 0,100% 100%,30% 100%)}
+.hero .tagline{animation-delay:1.4s!important}.hero .lead{animation-delay:1.55s!important}
+@keyframes logoIn{0%{opacity:0;clip-path:inset(0 100% 0 0);transform:translateX(-24px)}60%{opacity:1}100%{opacity:1;clip-path:inset(0 0 0 0);transform:none}}
+@media(max-width:860px){.hero .hlogo{width:min(50%,190px);margin-bottom:14px}.hero h1.hplain .ukw{font-size:.9rem;letter-spacing:.26em}}
+@media(prefers-reduced-motion:reduce){.hero .hlogo,.hero h1.hplain .l1,.hero h1.hplain .ukw{animation:none}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hero h1.hhead .l1,.hero h1.hhead .where,.hero .tagline,.hero .lead,.hero .heromap,.hero h1.hhead .l1::before,.hero h1.hhead .where::before{animation:none}.hero h1.hhead .l1::before,.hero h1.hhead .where::before{display:none}}
 .hero{overflow-x:clip}
@@ -567,7 +569,7 @@ body{padding-bottom:76px}}
   
   <div class="wrap">
     <div>
-      <svg class="heromap" viewBox="0 0 300 84" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg class="heromap" style="display:none" viewBox="0 0 300 84" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="M22 46 C 70 6, 110 78, 160 44 S 240 14, 276 40" stroke="#FFFFFF" stroke-opacity=".45" stroke-width="3" stroke-dasharray="2 9"/>
 <circle cx="22" cy="46" r="10" stroke="#77B72B" stroke-width="3.5"/><circle cx="22" cy="46" r="3.6" fill="#77B72B"/>
 <path d="M276 62 C 276 62, 292 44, 292 33 A 16 16 0 0 0 260 33 C 260 44, 276 62, 276 62 Z" fill="#77B72B"/><circle cx="276" cy="33" r="5.6" fill="#040C18"/>
@@ -576,7 +578,8 @@ body{padding-bottom:76px}}
 <path d="M39 11 h10 l8 8 v7 h-18 z" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><path d="M42 14 h6 l4 4 h-10 z" fill="#77B72B"/>
 <circle cx="13" cy="28" r="5" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><circle cx="47" cy="28" r="5" fill="#040C18" stroke="#FFFFFF" stroke-width="3"/><g class="xhat"><path d="M18 3 C 20 -8, 30 -14, 40 -9 C 34 -9, 32 -4, 34 3 Z" fill="#D7263D"/><rect x="15" y="0" width="22" height="6" rx="3" fill="#fff"/><circle cx="41" cy="-9" r="3.4" fill="#fff"/></g></g></g>
 </svg>
-      <h1 class="hhead himg"><img src="hero-title2.webp" width="802" height="247" alt="Same-day courier" fetchpriority="high"><span class="ukw"><i aria-hidden="true"></i>UK-wide delivery</span></h1>
+      <img class="hlogo" src="prj-logistics-logo.webp" width="340" height="144" alt="PRJ Logistics Ltd">
+      <h1 class="hhead hplain"><span class="l1">Same-day courier</span><span class="ukw"><i aria-hidden="true"></i>UK-wide delivery</span></h1>
       <p class="tagline">Based in Reading &amp; Wokingham. We collect locally and deliver anywhere in the UK.</p>
       <p class="lead">Tell us where to collect and where to deliver. We confirm a clear price before we go, with no VAT added, then a friendly local driver takes your load straight to the door. LWB and SWB vans up to 1,100 kg, delivering anywhere in the UK.</p>
       <div class="badges"><span>Local. Reliable. Professional.</span><span>Price agreed before we go</span><span>Collect locally, deliver UK-wide</span></div>
