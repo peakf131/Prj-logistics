@@ -345,6 +345,10 @@ footer{background:radial-gradient(120% 90% at 50% 100%,#15284A 0%,#040C18 65%)!i
 .hero .tagline{font-size:15px!important;line-height:1.45!important;margin-top:12px!important}
 @media(min-width:861px){.hero .tagline{font-size:18px!important}}
 @media(prefers-reduced-motion:reduce){.hero .hlogo,.hero h1.hplain .l1,.hero h1.hplain .ukw{animation:none}}
+/* the address box drops in from above and settles with a small bounce */
+.tool#quote{animation:dropIn .85s cubic-bezier(.3,1.25,.5,1) .9s both}
+@keyframes dropIn{0%{opacity:0;transform:translateY(-140px)}55%{opacity:1}75%{transform:translateY(10px)}90%{transform:translateY(-3px)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.tool#quote{animation:none}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hero h1.hhead .l1,.hero h1.hhead .where,.hero .tagline,.hero .lead,.hero .heromap,.hero h1.hhead .l1::before,.hero h1.hhead .where::before{animation:none}.hero h1.hhead .l1::before,.hero h1.hhead .where::before{display:none}}
 .hero{overflow-x:clip}
