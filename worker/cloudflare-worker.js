@@ -138,7 +138,7 @@ class AppendSheet {
   statements(db) { return this.added.map(r => db.prepare('INSERT INTO rows (sheet, data) VALUES (?, ?)').bind(this.name, pack(r))); }
 }
 const APPEND_ONLY = ['Log'];
-const LOADED = ['Deliveries', 'Reviews', 'Clients', 'Problems', 'Messages', 'Notes', 'Invoices', 'Outreach', 'Companies', 'Diary', 'Spending', 'DiaryInvoices', 'Broker', 'Agreements'];
+const LOADED = ['Deliveries', 'Reviews', 'Clients', 'Problems', 'Messages', 'Notes', 'Invoices', 'Outreach', 'Companies', 'Diary', 'Spending', 'DiaryInvoices', 'Broker', 'Agreements', 'AiOffice'];
 
 /* ---------- the runtime for one request ---------- */
 class Runtime {
@@ -978,6 +978,7 @@ async function handleAdmin(d, out) {
       if (d.action === 'admin_broker_save') return send(brokerSave(d, auth.name));
       if (d.action === 'admin_partner_pw') return send(partnerSetPassword(d, auth.name));
       if (/^admin_agr_/.test(String(d.action))) return send(agrAdmin(d, auth.name));
+      if (/^admin_ai(_ok|_no|_edit|_outreach)?$/.test(String(d.action))) return send(aiAdmin(d, auth.name));
       if (d.action === 'admin_broker_status') return send(brokerStatus(d, auth.name));
       if (d.action === 'admin_broker_delete') return send(brokerDelete(d.id));
       if (d.action === 'admin_broker_pod') return send(await brokerPod(d, auth.name));
@@ -5079,6 +5080,179 @@ async function handleImport(env, body) {
   return { ok: true, rows: count, settings: Object.keys(propsIn).length };
 }
 
+/* ===================== AI office (admin panel, "Biuro AI" tab) =====================
+   Three AI helpers make drafts for the office: Logan finds local businesses (with web search), Oliwia writes
+   emails for the Outreach tab, Nikodem writes marketing posts. Nothing is sent, published or added on its own:
+   every result waits in the panel for "Tak" / "Nie". Uses the Anthropic API: the key lives only in the Cloudflare
+   secret ANTHROPIC_API_KEY (optional AI_MODEL to choose the model). A daily limit (setting ai_daily_limit, default 25
+   tasks a day for the whole office) keeps the cost under control. The API call runs between two short turns of the
+   request queue, so the website and the drivers' app never wait for it.
+   Sheet "AiOffice": ID | Agent | Kind | Status | Title | Data (JSON) | Added | Updated | By       (status: wait | ok) */
+const AI_SHEET = 'AiOffice';
+const AI_AGENTS = { logan: 'Logan', oliwia: 'Oliwia', nikodem: 'Nikodem' };
+const AI_FACTS = 'PRJ Logistics Ltd: same-day van courier based in Reading and Wokingham (Berkshire, UK). We collect locally (Reading, Wokingham, Bracknell, Newbury, Maidenhead, Ascot and nearby) and deliver anywhere in the UK the same day. One van, one load, driven straight there with no stops in between. Photo of the load at collection and signed proof of delivery. One clear price before booking, no hidden extras; not VAT registered, so no VAT is added. Goods in transit and public liability insurance. Carries parcels, documents, urgent spare parts, boxes, stock and pallets up to 1,100 kg, trade materials, tools, site deliveries (kitchens, joinery, solar, office equipment). Agreed rates and invoice terms for regular business customers. Real people to call, not a call centre. Phones 07749 818335 and 07598 888192, www.prjlogistics.co.uk, contact@prjlogistics.co.uk.';
+function aiSheet() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(AI_SHEET);
+  if (!sh) { sh = ss.insertSheet(AI_SHEET); sh.appendRow(['ID', 'Agent', 'Kind', 'Status', 'Title', 'Data', 'Added', 'Updated', 'By']); }
+  return sh;
+}
+function aiRow(r) {
+  let data = {}; try { data = JSON.parse(String(r[5] || '{}')) || {}; } catch (e) {}
+  const t = v => (v instanceof Date ? v.toISOString() : String(v || ''));
+  return { id: String(r[0]), agent: String(r[1]), kind: String(r[2]), status: String(r[3]), title: String(r[4]), data: data, at: t(r[6]), updated: t(r[7]), by: String(r[8] || '') };
+}
+function aiItems() { return aiSheet().getDataRange().getValues().slice(1).filter(r => r[0]).map(aiRow); }
+function aiToday() { return 'ai_n_' + Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'); }
+function aiLimit() { const n = Number(props().getProperty('ai_daily_limit')); return n > 0 ? Math.min(n, 200) : 25; }
+function aiLog(agent, text, by) {
+  let l = []; try { l = JSON.parse(props().getProperty('ai_log') || '[]'); } catch (e) {}
+  l.unshift({ agent: agent, text: String(text).slice(0, 200), by: by || '', at: new Date().toISOString() });
+  props().setProperty('ai_log', JSON.stringify(l.slice(0, 60)));
+}
+function aiState() {
+  let log = []; try { log = JSON.parse(props().getProperty('ai_log') || '[]'); } catch (e) {}
+  return { ok: true, items: aiItems(), log: log, used: Number(props().getProperty(aiToday()) || 0), limit: aiLimit(), hasKey: !!(RT.env && RT.env.ANTHROPIC_API_KEY) };
+}
+const aiNorm = s => String(s || '').toLowerCase().replace(/\b(ltd|limited|llp|plc|uk|the)\b/g, '').replace(/[^a-z0-9]/g, '');
+/* first turn: check who is asking, the limit, and build the task */
+function aiPrepare(d) {
+  const auth = checkAdmin(d);
+  if (!auth.ok) return { ok: false, message: auth.message };
+  if (!RT.env.ANTHROPIC_API_KEY) return { ok: false, message: 'Brak klucza ANTHROPIC_API_KEY w ustawieniach Cloudflare (Settings → Variables and Secrets).' };
+  const agent = String(d.agent || ''); if (!AI_AGENTS[agent]) return { ok: false, message: 'Nieznany pracownik.' };
+  const used = Number(props().getProperty(aiToday()) || 0);
+  if (used >= aiLimit()) return { ok: false, message: 'Dzienny limit zadań (' + aiLimit() + ') wykorzystany. Jutro biuro znów pracuje.' };
+  const t = d.task || {}, items = aiItems();
+  const rules = 'Write in natural British English, warm and professional, under 170 words, no exaggeration, no invented numbers, clients or testimonials. Do not mention other courier companies. Do not add a signature or footer (our system adds them); end with "Kind regards,". Make it clear they can simply reply or call 07749 818335.';
+  const extra = cleanText(t.extra, 300);
+  let user = '', search = false, label = '', meta = {};
+  if (agent === 'logan') {
+    const sector = cleanText(t.sector, 60) || 'local businesses', town = cleanText(t.town, 40) || 'Reading', n = Math.max(3, Math.min(12, Number(t.count) || 8));
+    const known = items.filter(i => i.kind === 'lead').map(i => i.title);
+    try { allOutreach().forEach(o => known.push(o.name)); } catch (e) {}
+    search = true; label = sector + ', ' + town; meta = { sector: sector, town: town };
+    user = 'Find up to ' + n + ' REAL businesses in the "' + sector + '" sector in or near ' + town + ', Berkshire/UK, that are likely to need same-day van deliveries (to customers, sites or suppliers). Search the web and use only businesses you can confirm exist. Prefer limited companies (Ltd, LLP, PLC), because UK rules allow marketing emails to them. Email: give a generic company address (info@, sales@, office@...) ONLY if it appears in a source; never guess or build one, leave "" otherwise. Phone the same way.\nSkip these, already on our lists: ' + (known.slice(0, 300).join('; ') || 'none') +
+      '\nReply with ONLY a JSON array: [{"name":"","email":"","phone":"","town":"","sector":"' + sector + '","website":"https://...","ltd":true,"why":"one sentence in Polish: why they would use a same-day courier","source":"https://... where you found the details"}]';
+  } else if (agent === 'oliwia') {
+    const mode = ['tpl', 'one', 'follow'].indexOf(t.mode) >= 0 ? t.mode : 'tpl', sector = cleanText(t.sector, 60) || 'local businesses';
+    if (mode === 'one') {
+      const ids = (Array.isArray(t.ids) ? t.ids : []).map(String), L = items.filter(i => i.kind === 'lead' && i.status === 'ok' && ids.indexOf(i.id) >= 0).slice(0, 8);
+      if (!L.length) return { ok: false, message: 'Zaznacz firmy, do których Oliwia ma napisać.' };
+      label = 'maile do ' + L.length + ' firm'; meta = { mode: mode };
+      user = 'Write one first-contact email for EACH company below, tailored to what that kind of business sends. Use {me} where the sender\'s first name goes. ' + rules + (extra ? '\nAlso: ' + extra : '') +
+        '\nCompanies:\n' + L.map(i => '- ' + i.title + ' (' + (i.data.sector || '') + ', ' + (i.data.town || '') + '): ' + (i.data.why || '')).join('\n') +
+        '\nReply with ONLY a JSON array: [{"company":"","subject":"","body":""}]';
+    } else {
+      const fu = mode === 'follow'; label = (fu ? 'follow-up: ' : 'szablon: ') + sector; meta = { mode: mode, sector: sector };
+      user = 'Write ONE ' + (fu ? 'short polite follow-up email (second contact, about a week after a first email with no reply, under 90 words, refer back to the earlier email)' : 'first-contact email template') + ' for businesses in the "' + sector + '" sector, focused on what they typically need moved and why same-day matters to them. Use {company} for the company name and {me} for the sender\'s first name (e.g. "My name is {me}, one of the directors of PRJ Logistics"). ' + rules + (extra ? '\nAlso: ' + extra : '') +
+        '\nReply with ONLY JSON: {"subject":"","body":""}';
+    }
+  } else {
+    const what = { ig: 'one Instagram post (caption + 5-10 hashtags + a description of the image to make)', fb: 'one Facebook page post (caption + image idea)', gbp: 'one Google Business Profile update (under 1,200 characters, with a call to action)', reel: 'one Instagram/Facebook Reels idea: hook for the first 2 seconds, 4-6 shots, on-screen text, caption', week: 'a 5-post plan for the coming week across Instagram, Facebook and Google Business, each with day, platform, idea and full caption' };
+    const kind = what[t.kind] ? t.kind : 'ig', topic = cleanText(t.topic, 150);
+    label = { ig: 'post Instagram', fb: 'post Facebook', gbp: 'wpis Google', reel: 'pomysł na Reels', week: 'plan tygodnia' }[kind] + (topic ? ': ' + topic : ''); meta = { kind: kind };
+    user = 'Prepare ' + what[kind] + (topic ? ' about: ' + topic : '') + '. Today is ' + Utilities.formatDate(new Date(), 'Europe/London', 'EEEE d MMMM yyyy') + '; use the season if it fits. Audience: mainly local businesses, also private customers. Posts in English, short, confident, local (Reading, Wokingham, Berkshire). Never name other companies or brands, never invent statistics, prices, reviews or customers, never use customer names or addresses. Explain the idea to the owner in Polish in "note".' +
+      '\nReply with ONLY a JSON array of posts: [{"platform":"Instagram","day":"","title":"short Polish title","text":"the full post text ready to paste","visual":"Polish description of the photo/graphic or shots","note":"Polish: why this works"}]';
+  }
+  props().setProperty(aiToday(), String(used + 1));
+  const role = { logan: 'You are Logan, lead researcher', oliwia: 'You are Oliwia, who writes first-contact emails', nikodem: 'You are Nikodem, marketing' }[agent];
+  return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, search: search, system: role + ' for this courier company:\n' + AI_FACTS + '\nAnswer with the JSON asked for and nothing else.', user: user };
+}
+/* the call to Claude (outside the request queue); web search for Logan */
+async function aiCall(env, p) {
+  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 6000, system: p.system, messages: [{ role: 'user', content: p.user }] };
+  if (p.search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6, user_location: { type: 'approximate', city: 'Reading', region: 'England', country: 'GB', timezone: 'Europe/London' } }];
+  let text = '';
+  for (let round = 0; round < 3; round++) {
+    let r;
+    try {
+      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(150000) });
+    } catch (e) { return { ok: false, message: 'Claude nie odpowiedział na czas. Spróbuj jeszcze raz.' }; }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) {
+      const why = j && j.error && j.error.message ? j.error.message : 'HTTP ' + r.status;
+      await logDirect(env, 'AI office: ' + why);
+      return { ok: false, message: r.status === 401 ? 'Klucz ANTHROPIC_API_KEY jest nieprawidłowy.' : r.status === 429 || r.status === 529 ? 'Claude jest teraz zajęty. Spróbuj za chwilę.' : 'Błąd Claude: ' + String(why).slice(0, 160) };
+    }
+    text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    if (j.stop_reason !== 'pause_turn') break;
+    body.messages = [{ role: 'user', content: p.user }, { role: 'assistant', content: j.content }];
+  }
+  const a = text.search(/[\[{]/), b = Math.max(text.lastIndexOf(']'), text.lastIndexOf('}'));
+  let out = null; try { out = a >= 0 && b > a ? JSON.parse(text.slice(a, b + 1)) : null; } catch (e) {}
+  if (out === null) return { ok: false, message: 'Odpowiedź była nieczytelna. Spróbuj jeszcze raz.' };
+  return { ok: true, out: out };
+}
+/* second turn: save the drafts as "waiting for you" */
+function aiStore(p, res) {
+  if (!res.ok) { aiLog(p.agent, 'Błąd: ' + res.message, p.by); return { ok: false, message: res.message }; }
+  const sh = aiSheet(), items = aiItems(), list = Array.isArray(res.out) ? res.out : [res.out], now = new Date();
+  const add = (kind, title, data) => { sh.appendRow([Utilities.getUuid().replace(/-/g, '').slice(0, 12), p.agent, kind, 'wait', safeCell(String(title || '').slice(0, 150)), JSON.stringify(data), now, now, p.by]); n++; };
+  let n = 0;
+  if (p.agent === 'logan') {
+    const seen = items.filter(i => i.kind === 'lead').map(i => aiNorm(i.title));
+    try { allOutreach().forEach(o => seen.push(aiNorm(o.name))); } catch (e) {}
+    list.forEach(o => {
+      if (!o || !o.name) return; const k = aiNorm(o.name); if (!k || seen.indexOf(k) >= 0) return; seen.push(k);
+      const url = u => /^https:\/\/[^\s"<>]+$/.test(String(u || '')) ? String(u).slice(0, 300) : '';
+      add('lead', o.name, { email: validEmail(String(o.email || '')) ? String(o.email).slice(0, 160) : '', phone: cleanText(o.phone, 40), town: cleanText(o.town, 40) || p.meta.town, sector: cleanText(o.sector, 60) || p.meta.sector,
+        website: url(o.website), source: url(o.source), ltd: !!o.ltd || /\b(ltd|limited|llp|plc)\b/i.test(String(o.name)), why: cleanText(o.why, 300) });
+    });
+    aiLog('logan', 'Znalazł ' + n + ' firm: ' + p.label, p.by);
+  } else if (p.agent === 'oliwia') {
+    list.forEach(o => { if (o && o.body) add('email', cleanText(o.subject, 150), { company: cleanText(o.company, 120) || (p.meta.mode === 'follow' ? 'Follow-up · ' : 'Szablon · ') + (p.meta.sector || ''), body: String(o.body).replace(/\r/g, '').slice(0, 5000), mode: p.meta.mode }); });
+    aiLog('oliwia', 'Napisała ' + n + ' ' + (n === 1 ? 'mail' : 'maile') + ' (' + p.label + ')', p.by);
+  } else {
+    list.forEach(o => { if (o && o.text) add('post', cleanText(o.title || o.platform, 120) || 'Post', { platform: cleanText(o.platform, 40), day: cleanText(o.day, 40), body: String(o.text).slice(0, 5000), visual: cleanText(o.visual, 600), note: cleanText(o.note, 600) }); });
+    aiLog('nikodem', 'Przygotował ' + n + ' (' + p.label + ')', p.by);
+  }
+  const st = aiState(); st.added = n; return st;
+}
+/* yes / no / edit, and approved businesses into the Outreach list */
+function aiAdmin(d, by) {
+  if (d.action === 'admin_ai') return aiState();
+  const sh = aiSheet(), rows = sh.getDataRange().getValues();
+  if (d.action === 'admin_ai_outreach') {
+    const lines = [], idx = [];
+    for (let i = 1; i < rows.length; i++) { const it = aiRow(rows[i]); if (it.kind === 'lead' && it.status === 'ok' && !it.data.added) { lines.push({ name: it.title, email: it.data.email, phone: it.data.phone, area: it.data.town, sector: it.data.sector }); idx.push(i); } }
+    if (!lines.length) return { ok: false, message: 'Brak zatwierdzonych firm do dodania.' };
+    const r = outreachBulk({ lines: lines }, by);
+    idx.forEach(i => { const it = aiRow(rows[i]); it.data.added = true; sh.getRange(i + 1, 6).setValue(JSON.stringify(it.data)); sh.getRange(i + 1, 8).setValue(new Date()); });
+    aiLog('logan', 'Dodano do Outreach: ' + r.added + (r.skipped ? ', pominięto ' + r.skipped : ''), by);
+    const st = aiState(); st.outreach = r; return st;
+  }
+  const ids = (Array.isArray(d.ids) ? d.ids : [d.id]).map(x => cleanText(x, 20)).filter(Boolean);
+  if (!ids.length) return { ok: false, message: 'Nic nie wybrano.' };
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (ids.indexOf(String(rows[i][0])) < 0) continue;
+    const it = aiRow(rows[i]);
+    if (d.action === 'admin_ai_no') { sh.deleteRow(i + 1); if (it.status === 'wait') aiLog(it.agent, 'Odrzucone: ' + it.title, by); }
+    else if (d.action === 'admin_ai_ok') { sh.getRange(i + 1, 4).setValue('ok'); sh.getRange(i + 1, 8).setValue(new Date()); aiLog(it.agent, 'Zatwierdzone: ' + it.title, by); }
+    else if (d.action === 'admin_ai_edit') {
+      if (it.kind === 'lead') { it.data.why = cleanText(d.why, 300); ['email', 'phone'].forEach(k => { if (d[k] !== undefined) it.data[k] = k === 'email' ? (validEmail(String(d.email || '')) ? String(d.email) : '') : cleanText(d.phone, 40); }); }
+      else it.data.body = String(d.body || '').replace(/\r/g, '').slice(0, 5000);
+      if (d.title) sh.getRange(i + 1, 5).setValue(safeCell(cleanText(d.title, 150)));
+      sh.getRange(i + 1, 6).setValue(JSON.stringify(it.data)); sh.getRange(i + 1, 8).setValue(new Date());
+    }
+  }
+  return aiState();
+}
+async function inSheets(env, ctx, origin, fn) {
+  const rt = new Runtime(env, ctx, origin);
+  let res;
+  const run = async () => { RT = rt; await rt.preload(); res = fn(); await rt.flush(); };
+  const p = chain.then(run, run); chain = p.catch(() => {}); await p;
+  return res;
+}
+async function aiRunRequest(env, ctx, origin, d) {
+  const reply = o => new Response(JSON.stringify(o), { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CORS) });
+  const p = await inSheets(env, ctx, origin, () => aiPrepare(d));
+  if (!p || !p.ok) return reply(p || { ok: false, message: 'Server error.' });
+  const res = await aiCall(env, p);
+  return reply(await inSheets(env, ctx, origin, () => aiStore(p, res)));
+}
+
 async function servePhoto(env, id) {
   if (!/^[0-9a-f]{32}$/.test(id)) return new Response('Not found', { status: 404 });
   const res = await env.DB.prepare('SELECT mime, name, data FROM photos WHERE id = ? ORDER BY part').bind(id).all();
@@ -5122,6 +5296,7 @@ async function handle(request, env, ctx) {
   }
   if (request.method === 'POST') {
     let d = null; try { d = JSON.parse(text); } catch (e) {}
+    if (d && d.action === 'admin_ai_run') return aiRunRequest(env, ctx, url.origin, d);   // AI office: the Claude call runs outside the request queue
     if (d && d.action === 'migrate_import') {
       const r = await handleImport(env, d);
       return new Response(JSON.stringify(r), { headers: Object.assign({ 'Content-Type': 'application/json' }, CORS) });

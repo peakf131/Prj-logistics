@@ -168,6 +168,23 @@ body.wide main{max-width:min(1600px,100%)}
 .goal.done{background:linear-gradient(135deg,#EAF5DC,#fff)}
 @media (min-width:1560px){#goal{position:fixed;top:118px;right:18px;width:270px;z-index:5}.goal{margin:0}}
 .diagrip{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:1.3rem;line-height:1;color:#9AA3AE;padding:6px 4px 6px 0;margin-top:-2px}.diagrip:active{cursor:grabbing;color:#5C7F1E}
+.aiwrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:980px){.aiwrap{grid-template-columns:minmax(0,1fr)}}
+.aimain,.aiside{display:grid;gap:14px;align-content:start}.aiside .obox,.aipanel{margin:0}
+.aioffice{background:radial-gradient(70% 60% at 50% 40%,#12284A,#08142A 70%);border-radius:16px;overflow:hidden;position:relative}.aioffice svg{display:block;width:100%;height:auto}
+.aidesk{cursor:pointer}.aidesk:focus{outline:none}.aidesk:focus-visible rect{stroke-width:3}.aidesk .ring{opacity:0}.aidesk.sel .ring{opacity:1}
+.aidesk.on .scr{animation:aiglow 1.2s ease-in-out infinite alternate}@keyframes aiglow{from{fill:#BFF28A}to{fill:#77B72B}}
+.aidesk .dots{opacity:0}.aidesk.on .dots{opacity:1}.aidesk.on .dots circle{animation:aidot 1s infinite}.aidesk.on .dots circle:nth-child(3){animation-delay:.2s}.aidesk.on .dots circle:nth-child(4){animation-delay:.4s}@keyframes aidot{50%{opacity:.2}}
+.ailive{margin:0 10px 10px;background:rgba(6,14,28,.85);border:1px solid #1F3152;border-radius:10px;padding:7px 12px;font-size:13px;color:#93A1B5}.ailive b{color:#77B72B}
+.aitabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.aitabs .btn{display:flex;gap:8px;align-items:center}.aitabs i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.aichips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.aichips .btn{padding:6px 12px;font-size:.88rem;border-radius:99px;font-weight:500}
+.aiform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0 12px}.aiform label{display:grid;gap:4px;margin:0}
+.aipick{max-height:220px;overflow:auto;border:1.5px solid var(--line);border-radius:12px;padding:6px 10px;margin-bottom:12px}.aipick label{display:flex;gap:8px;align-items:center;margin:4px 0;text-transform:none;letter-spacing:normal;font-size:.95rem;color:inherit}.aipick input{width:18px;height:18px;margin:0}
+.aiit{border:1.5px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.aiit .who{font-size:.8rem;color:#6B7685}.aiit .t{font-weight:700;overflow-wrap:anywhere}.aiit .d{white-space:pre-wrap;font-size:.92rem;margin-top:6px;max-height:260px;overflow:auto;overflow-wrap:anywhere}
+.aiit .meta{font-size:.84rem;color:#6B7685;margin-top:6px;overflow-wrap:anywhere}.aiit input,.aiit textarea{margin-top:6px}
+.aiit .acts,.aiside .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.aiit .btn{padding:7px 12px;font-size:.88rem}
+.ailog{display:grid;gap:6px;max-height:260px;overflow:auto;font-size:.85rem;color:#6B7685}.ailog b{color:inherit}
+@media (prefers-reduced-motion:reduce){.aidesk *{animation:none!important}}
 </style>
 <style id="darkcss">
 /* dark panel: made from the light colours by /home/claude/dark/darkgen.py */
@@ -428,6 +445,7 @@ function render(){
   {const b=el('button','','💷 Spending');b.setAttribute('aria-pressed',tab==='__spd');b.onclick=()=>{tab='__spd';render()};tabs.appendChild(b)}
   {const b=el('button','','🤝 GMT jobs');b.setAttribute('aria-pressed',tab==='__gmt');const n=bkItems?bkItems.filter(x=>['New','Sent to GMT','Collected'].includes(x.status)||(x.photos.length&&!x.sentAt&&x.email)).length:0;if(n)b.appendChild(el('i','',String(n)));b.onclick=()=>{tab='__gmt';render()};tabs.appendChild(b)}
   {const b=el('button','','📣 Outreach');b.setAttribute('aria-pressed',tab==='__out');b.onclick=()=>{tab='__out';render()};tabs.appendChild(b)}
+  {const b=el('button','','🤖 Biuro AI');b.setAttribute('aria-pressed',tab==='__ai');const n=aiSt?aiSt.items.filter(i=>i.status==='wait').length:0;if(n)b.appendChild(el('i','',String(n)));b.onclick=()=>{tab='__ai';render()};tabs.appendChild(b)}
   {const b=el('button','','Clients');b.setAttribute('aria-pressed',tab==='__cli');b.onclick=()=>{tab='__cli';loadClients();render()};tabs.appendChild(b)}
   {const b=el('button','','Records');b.setAttribute('aria-pressed',tab==='__rec');b.onclick=()=>{tab='__rec';render()};tabs.appendChild(b)}
   {const b=el('button','','Customer data');b.setAttribute('aria-pressed',tab==='__gdpr');b.onclick=()=>{tab='__gdpr';render()};tabs.appendChild(b)}
@@ -442,6 +460,7 @@ function render(){
   if(tab==='__spd'){renderSpend();return}
   if(tab==='__gmt'){renderBroker();return}
   if(tab==='__out'){renderOutreach();return}
+  if(tab==='__ai'){renderAi();return}
   const q=$('q').value.trim().toLowerCase(),list=$('list');
   const open=[...list.querySelectorAll('.job.open')].map(x=>x.dataset.ref);
   list.textContent='';
@@ -2170,7 +2189,7 @@ function outComposer(){
   box.appendChild(el('label','','Signed by'));const sg=el('select');sg.id='osign';drivers.forEach(n=>sg.appendChild(new Option((FULL[n]||n)+', Director',n)));
   let saved='';try{saved=localStorage.getItem('prj_sign')||''}catch(e){}sg.value=drivers.includes(saved)?saved:drivers.includes(me0)?me0:drivers[0];
   sg.onchange=()=>{try{localStorage.setItem('prj_sign',sg.value)}catch(e){}};box.appendChild(sg);
-  box.appendChild(el('label','','Template'));const tp=el('select');tp.id='otpl';[['std','Businesses (deliveries)'],['law','Solicitors & accountants (documents)']].forEach(([v,t])=>tp.appendChild(new Option(t,v)));tp.value=outDraft.tpl||'std';box.appendChild(tp);
+  box.appendChild(el('label','','Template'));const tp=el('select');tp.id='otpl';[['std','Businesses (deliveries)'],['law','Solicitors & accountants (documents)']].forEach(([v,t])=>tp.appendChild(new Option(t,v)));if(outDraft.tpl==='ai')tp.appendChild(new Option('From Oliwia (AI office)','ai'));tp.value=outDraft.tpl||'std';box.appendChild(tp);
   tp.onchange=()=>{const t=tp.value==='law'?((settings&&settings.outreachTplLaw)||OUT_TPL_LAW):((settings&&settings.outreachTpl)||OUT_TPL);outDraft={subject:t.subject,body:t.body,tpl:tp.value};sj.value=t.subject;m.value=t.body};
   box.appendChild(el('label','','Subject'));const sj=el('input');sj.id='osubj';sj.maxLength=150;sj.value=outDraft.subject;sj.oninput=()=>outDraft.subject=sj.value;box.appendChild(sj);
   box.appendChild(el('label','','Message'));const m=el('textarea');m.id='omsg';m.rows=14;m.maxLength=5000;m.value=outDraft.body;m.oninput=()=>outDraft.body=m.value;box.appendChild(m);
@@ -2427,6 +2446,83 @@ function areaOk(kind,lat,lon){return kind==='from'?inPickup(lat,lon):kind==='to'
   };
   ['nfrom','nto','qfrom','qto'].forEach(id=>attachAddr($(id),$('sug-'+id),/from$/.test(id)?'from':'to'));
 })();
+/* ---------- Biuro AI: Logan (new businesses), Oliwia (Outreach emails), Nikodem (marketing). Drafts only: every result waits for "Tak". ---------- */
+const AIA={logan:{n:'Logan',c:'#4FA3E8',job:'Wyszukiwanie klientów',x:200,y:250,skin:'#E9B98F',hair:'#3A2A1E'},oliwia:{n:'Oliwia',c:'#E86FA8',job:'Maile Outreach',x:400,y:145,skin:'#F1C9A5',hair:'#8B4A2B',long:1},nikodem:{n:'Nikodem',c:'#F0A23B',job:'Marketing',x:600,y:250,skin:'#D9A47C',hair:'#1E1A18'}};
+const AI_SECT=['kitchen fitters','joinery & carpentry','solar installers','electrical wholesalers','plumbing merchants','printers','engineering & machining','office furniture','solicitors','accountants','car parts & garages','e-commerce shops','labs & medical','events & exhibitions'];
+let aiSt=null,aiSel='logan',aiEditId=null,aiLoading=false;const aiBusy={},aiF={sector:'kitchen fitters',town:'Reading',count:'8',mode:'tpl',oSector:'kitchen fitters',extra:'',kind:'ig',topic:'',ids:[]};
+const aesc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function aiLoad(){if(aiLoading)return;aiLoading=true;try{const d=await api({action:'admin_ai'});if(d.ok)aiSt=d;else toast(d.message||'Could not load',true)}catch(e){toast('Could not connect',true)}aiLoading=false;if(tab==='__ai')renderAi()}
+async function aiDo(o,msg){try{const d=await api(o);if(!d.ok){toast(d.message||'Nie udało się',true);return null}aiSt=d;if(msg)toast(msg);if(tab==='__ai')renderAi();return d}catch(e){toast('Could not connect',true);return null}}
+function aiPerson(k){const s=AIA[k];return `<g class="aidesk${aiBusy[k]?' on':''}${aiSel===k?' sel':''}" data-k="${k}" tabindex="0" role="button" aria-label="${s.n}"><g transform="translate(${s.x} ${s.y})">
+<ellipse class="ring" rx="80" ry="40" cy="8" fill="none" stroke="${s.c}" stroke-width="3" stroke-dasharray="6 5"/>
+<polygon points="0,-6 66,27 0,60 -66,27" fill="#5B3F2A"/><polygon points="-66,27 0,60 0,70 -66,37" fill="#47311F"/><polygon points="0,60 66,27 66,37 0,70" fill="#3A2818"/>
+<g transform="translate(-6 -4)"><polygon points="-20,-34 20,-14 20,14 -20,-6" fill="#1B2638" stroke="#0A1220" stroke-width="2"/><polygon class="scr" points="-17,-29 17,-12 17,9 -17,-8" fill="#2C4A78"/><rect x="-3" y="10" width="6" height="10" fill="#0A1220"/></g>
+<rect x="18" y="14" width="22" height="10" rx="2" fill="#D7DEE8" transform="skewY(26)"/>
+<g transform="translate(14 -26)"><path d="M-17,40 q0,-30 17,-30 q17,0 17,30 z" fill="${s.c}"/>${s.long?`<path d="M-13,-2 q-3,22 4,30 l18,0 q7,-8 4,-30 z" fill="${s.hair}"/>`:''}<circle cy="-6" r="12" fill="${s.skin}"/><path d="M-12,-8 q2,-14 12,-14 q10,0 12,14 q-6,-6 -12,-6 q-6,0 -12,6 z" fill="${s.hair}"/></g>
+<g class="dots" transform="translate(44 -46)"><rect x="-18" y="-11" width="36" height="20" rx="10" fill="#fff"/><circle cx="-8" r="3" fill="#0B1424"/><circle r="3" fill="#0B1424"/><circle cx="8" r="3" fill="#0B1424"/></g>
+<g transform="translate(0 92)"><rect x="-74" y="-14" width="148" height="30" rx="15" fill="#0B1424" stroke="${s.c}" stroke-width="1.5"/><circle cx="-58" cy="1" r="5" fill="${s.c}"/><text x="-48" y="-1" fill="#E8EEF6" font-size="13" font-weight="700">${s.n}</text><text x="-48" y="11" fill="#93A1B5" font-size="9.5">${aiBusy[k]?'pracuje…':s.job}</text></g></g></g>`}
+function aiOffice(){return `<svg viewBox="0 0 800 470" role="img" aria-label="Biuro AI" font-family="Inter,system-ui,sans-serif">
+<polygon points="400,60 760,240 400,420 40,240" fill="#1E3356" stroke="#2B4470"/><polygon points="40,240 400,60 400,0 40,180" fill="#14264A"/><polygon points="400,60 760,240 760,180 400,0" fill="#102040"/>
+<g fill="#0B1A33" stroke="#3B5A8C" stroke-width="2"><polygon points="110,190 170,160 170,110 110,140"/><polygon points="200,145 260,115 260,65 200,95"/><polygon points="290,100 350,70 350,20 290,50"/><polygon points="450,70 510,100 510,50 450,20"/><polygon points="540,115 600,145 600,95 540,65"/><polygon points="630,160 690,190 690,140 630,110"/></g>
+<text x="225" y="128" fill="#77B72B" font-family="Barlow Condensed,Inter" font-style="italic" font-weight="700" font-size="20" transform="rotate(-26.5 225 128)">PRJ LOGISTICS</text>
+<g transform="translate(400 345)"><ellipse rx="70" ry="35" fill="#2A4370" stroke="#3B5A8C"/><text y="5" text-anchor="middle" fill="#93A1B5" font-size="12">Stół narad</text></g>
+<g fill="#3E7A22"><circle cx="90" cy="232" r="14"/><circle cx="100" cy="222" r="10"/><rect x="85" y="238" width="16" height="16" rx="3" fill="#7A4E2E"/><circle cx="712" cy="232" r="14"/><circle cx="702" cy="222" r="10"/><rect x="699" y="238" width="16" height="16" rx="3" fill="#7A4E2E"/></g>
+${Object.keys(AIA).map(aiPerson).join('')}</svg>`}
+function aiCard(i){const a=AIA[i.agent]||AIA.logan,d=i.data||{},wait=i.status==='wait',ed=aiEditId===i.id;let body='',meta='';
+  if(i.kind==='lead'){body=d.why;meta=[d.sector,d.town,d.ltd?'Ltd':'nie Ltd: mail tylko za zgodą',d.email||'brak emaila',d.phone].filter(Boolean).map(aesc).join(' · ');const L=[[d.website,'strona'],[d.source,'źródło']].filter(x=>/^https:\/\//.test(x[0]||''));if(L.length)meta+='<br>'+L.map(x=>`<a href="${aesc(x[0])}" target="_blank" rel="noopener">${x[1]}</a>`).join(' · ')}
+  else if(i.kind==='email'){body=d.body;meta=aesc(d.company)}else{body=d.body+(d.visual?'\n\nGrafika: '+d.visual:'');meta=aesc([d.platform,d.day].filter(Boolean).join(' · '))+(d.note?'<br>'+aesc(d.note):'')}
+  const acts=ed?'<button class="btn g" data-a="save">Zapisz</button><button class="btn o" data-a="cancel">Anuluj</button>':wait?'<button class="btn g" data-a="ok">Tak</button><button class="btn r" data-a="no">Nie</button><button class="btn o" data-a="edit">Popraw</button>':
+    (i.kind==='email'?'<button class="btn g" data-a="use">Użyj w Outreach</button>':'')+(i.kind==='post'?'<button class="btn g" data-a="copy">Kopiuj</button>':'')+(i.kind==='lead'&&d.added?'<span class="sub" style="align-self:center">w Outreach ✓</span>':'')+'<button class="btn o" data-a="no">Usuń</button>';
+  const edit=i.kind==='lead'?`<input data-f="email" value="${aesc(d.email)}" placeholder="email"><input data-f="phone" value="${aesc(d.phone)}" placeholder="telefon"><textarea data-f="why" rows="3">${aesc(d.why)}</textarea>`:`<input data-f="title" value="${aesc(i.title)}"><textarea data-f="body" rows="10">${aesc(d.body)}</textarea>`;
+  return `<div class="aiit" style="--c:${a.c}" data-id="${aesc(i.id)}"><div class="who">${a.n} · ${{lead:'Nowy potencjalny klient',email:'Mail',post:'Marketing'}[i.kind]||''}${i.by?' · zlecił '+aesc(i.by):''}</div><div class="t">${aesc(i.title)}</div>${ed?edit:`<div class="d">${aesc(body)}</div>`}${meta?`<div class="meta">${meta}</div>`:''}<div class="acts">${acts}</div></div>`}
+function aiForm(){const f=aiF,o=(v,t,cur)=>`<option value="${v}"${cur===v?' selected':''}>${t}</option>`;
+  if(aiSel==='logan')return `<h3>Logan: wyszukiwanie klientów</h3><div class="sub">Szuka w internecie firm z okolicy, które mogą potrzebować kuriera same-day. Każdą firmę dostajesz do zatwierdzenia.</div>
+<div class="aichips">${AI_SECT.map(s=>`<button type="button" class="btn o" data-s="${aesc(s)}">${aesc(s)}</button>`).join('')}</div>
+<div class="aiform"><label>Branża<input data-k="sector" value="${aesc(f.sector)}"></label><label>Miejscowość<input data-k="town" value="${aesc(f.town)}"></label><label>Ile firm<select data-k="count">${['5','8','12'].map(v=>o(v,v,f.count)).join('')}</select></label></div>
+<button class="btn g" data-run="logan"${aiBusy.logan?' disabled':''}>${aiBusy.logan?'Logan szuka…':'Logan, szukaj firm'}</button><div class="sub" style="margin-top:8px">Logan wybiera głównie spółki Ltd, bo do nich w UK wolno pisać maile ofertowe. Email podaje tylko, jeśli znalazł go w źródle. Zawsze sprawdź go przed wysłaniem.</div>`;
+  if(aiSel==='oliwia'){const L=(aiSt.items||[]).filter(i=>i.kind==='lead'&&i.status==='ok');
+    return `<h3>Oliwia: maile do Outreach</h3><div class="sub">Pisze maile po angielsku pod branżę albo konkretne firmy. Zatwierdzony mail jednym kliknięciem trafia do okna maila w Outreach.</div>
+<div class="aiform"><label>Rodzaj maila<select data-k="mode">${o('tpl','Szablon dla branży',f.mode)+o('follow','Przypomnienie (follow-up)',f.mode)+o('one','Osobny mail do wybranych firm',f.mode)}</select></label>${f.mode!=='one'?`<label>Branża<input data-k="oSector" value="${aesc(f.oSector)}"></label>`:''}<label>Uwagi (opcjonalnie)<input data-k="extra" value="${aesc(f.extra)}" placeholder="np. wspomnij o paletach do 1,100 kg"></label></div>
+${f.mode==='one'?`<div class="aipick">${L.length?L.map(i=>`<label><input type="checkbox" data-pick="${aesc(i.id)}"${f.ids.includes(i.id)?' checked':''}> ${aesc(i.title)} <span class="sub">· ${aesc(i.data.sector||'')}</span></label>`).join(''):'<div class="sub">Najpierw zatwierdź firmy od Logana.</div>'}</div>`:''}
+<button class="btn g" data-run="oliwia"${aiBusy.oliwia?' disabled':''}>${aiBusy.oliwia?'Oliwia pisze…':'Oliwia, napisz maila'}</button><div class="sub" style="margin-top:8px">{company} zamienia się na nazwę firmy, a {me} na imię wysyłającego.</div>`}
+  return `<h3>Nikodem: marketing</h3><div class="sub">Posty na Instagram i Facebook, wpisy Google Business, pomysły na Reels i plan tygodnia. Nie wymienia innych firm i nie wymyśla liczb ani opinii.</div>
+<div class="aiform"><label>Zadanie<select data-k="kind">${o('ig','Post na Instagram',f.kind)+o('fb','Post na Facebook',f.kind)+o('gbp','Wpis Google Business',f.kind)+o('reel','Pomysł na Reels',f.kind)+o('week','Plan postów na tydzień',f.kind)}</select></label><label>Temat (opcjonalnie)<input data-k="topic" value="${aesc(f.topic)}" placeholder="np. dostawy na budowy przed świętami"></label></div>
+<button class="btn g" data-run="nikodem"${aiBusy.nikodem?' disabled':''}>${aiBusy.nikodem?'Nikodem pracuje…':'Nikodem, przygotuj'}</button>`}
+function renderAi(){
+  const list=$('list');list.textContent='';
+  if(!aiSt){list.appendChild(el('div','empty','Ładuję biuro…'));aiLoad();return}
+  const W=aiSt.items.filter(i=>i.status==='wait').reverse(),A=aiSt.items.filter(i=>i.status==='ok').reverse(),fresh=A.filter(i=>i.kind==='lead'&&!i.data.added);
+  const busyN=Object.values(aiBusy).filter(Boolean).length;
+  const w=el('div','aiwrap');
+  w.innerHTML=`<div class="aimain"><div class="aioffice">${aiOffice()}<div class="ailive"><b>NA ŻYWO</b> · ${busyN?Object.keys(aiBusy).filter(k=>aiBusy[k]).map(k=>AIA[k].n).join(', ')+' pracuje…':'Cisza w biurze. Kliknij pracownika, żeby dać mu zadanie.'}</div></div>
+<div class="obox aipanel"><div class="aitabs">${Object.keys(AIA).map(k=>`<button type="button" class="btn ${aiSel===k?'g':'o'}" data-sel="${k}"><i style="background:${AIA[k].c}"></i>${AIA[k].n}</button>`).join('')}</div>${aiForm()}
+<div class="sub" style="margin-top:10px">Dziś: ${aiSt.used} z ${aiSt.limit} zadań.${aiSt.hasKey?'':' <b style="color:#8F1D12">Brak klucza ANTHROPIC_API_KEY w Cloudflare — pracownicy nie ruszą.</b>'}</div></div></div>
+<div class="aiside"><div class="obox"><h3>Czeka na Ciebie (${W.length})</h3>${W.length?W.map(aiCard).join(''):'<div class="sub">Na razie nic. Daj zadanie pracownikowi.</div>'}${W.length>1?'<div class="acts"><button class="btn g" data-all="ok">Zatwierdź wszystkie</button><button class="btn r" data-all="no">Odrzuć wszystkie</button></div>':''}</div>
+<div class="obox"><h3>Zatwierdzone (${A.length})</h3>${fresh.length?`<button class="btn g" data-out="1" style="margin-bottom:10px">Dodaj ${fresh.length} ${fresh.length===1?'firmę':'firm'} do Outreach</button>`:''}${A.length?A.slice(0,40).map(aiCard).join(''):'<div class="sub">Tu trafią rzeczy, które zatwierdzisz.</div>'}</div>
+<div class="obox"><h3>Dziennik</h3><div class="ailog">${(aiSt.log||[]).slice(0,30).map(l=>`<div><b>${aesc((AIA[l.agent]||{}).n||'')}</b> · ${aesc(l.text)} · ${aesc(new Date(l.at).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${l.by?' · '+aesc(l.by):''}</div>`).join('')||'<div class="sub">Brak działań.</div>'}</div></div></div>`;
+  list.appendChild(w);
+  w.oninput=e=>{const k=e.target.dataset.k;if(k){aiF[k]=e.target.value;if(k==='mode')renderAi()}};
+  w.onchange=e=>{const p=e.target.dataset.pick;if(p){aiF.ids=e.target.checked?[...aiF.ids,p]:aiF.ids.filter(x=>x!==p)}};
+  w.onkeydown=e=>{const g=e.target.closest('.aidesk');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();aiSel=g.dataset.k;renderAi()}};
+  w.onclick=async e=>{
+    const g=e.target.closest('.aidesk');if(g){aiSel=g.dataset.k;renderAi();return}
+    const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.sel){aiSel=t.dataset.sel;renderAi();return}
+    if(t.dataset.s){aiF.sector=aiF.oSector=t.dataset.s;renderAi();return}
+    if(t.dataset.run){const k=t.dataset.run,task=k==='logan'?{sector:aiF.sector,town:aiF.town,count:aiF.count}:k==='oliwia'?{mode:aiF.mode,sector:aiF.oSector,extra:aiF.extra,ids:aiF.ids}:{kind:aiF.kind,topic:aiF.topic};
+      aiBusy[k]=true;renderAi();const d=await aiDo({action:'admin_ai_run',agent:k,task});aiBusy[k]=false;if(d)toast(AIA[k].n+': '+(d.added?'gotowe ('+d.added+') — sprawdź „Czeka na Ciebie”.':'nic nowego tym razem.'));if(tab==='__ai')renderAi();return}
+    if(t.dataset.all){const ids=aiSt.items.filter(i=>i.status==='wait').map(i=>i.id);aiDo({action:t.dataset.all==='ok'?'admin_ai_ok':'admin_ai_no',ids});return}
+    if(t.dataset.out){t.disabled=true;const d=await aiDo({action:'admin_ai_outreach'});if(d&&d.outreach){toast('Dodano do Outreach: '+d.outreach.added+(d.outreach.skipped?', pominięto '+d.outreach.skipped+' (już były lub błędny email)':'')+'.');outItems=null}return}
+    const box=t.closest('.aiit');if(!box)return;const id=box.dataset.id,it=aiSt.items.find(x=>x.id===id);if(!it)return;const a=t.dataset.a;
+    if(a==='ok')aiDo({action:'admin_ai_ok',id});
+    else if(a==='no')aiDo({action:'admin_ai_no',id});
+    else if(a==='edit'){aiEditId=id;renderAi()}
+    else if(a==='cancel'){aiEditId=null;renderAi()}
+    else if(a==='save'){const v=k=>{const x=box.querySelector('[data-f="'+k+'"]');return x?x.value:undefined};aiEditId=null;aiDo({action:'admin_ai_edit',id,why:v('why'),email:v('email'),phone:v('phone'),title:v('title'),body:v('body')},'Zapisano.')}
+    else if(a==='copy'){try{await navigator.clipboard.writeText(it.data.body);toast('Skopiowano.')}catch(x){toast('Nie udało się skopiować',true)}}
+    else if(a==='use'){outDraft={subject:it.title,body:it.data.body,tpl:'ai'};outMailTo='';tab='__out';render();setTimeout(()=>{const m=$('ocompose');if(m)m.scrollIntoView({block:'start'})},300);toast('Mail Oliwii jest w oknie maila. Zaznacz firmy i kliknij „Email selected”.')}
+  };
+}
 </script>
 </body>
 </html>
