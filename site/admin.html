@@ -2494,6 +2494,12 @@ function aiCard(i){const a=AIA[i.agent]||AIA.logan,d=i.data||{},wait=i.status===
     (i.kind==='email'?'<button class="btn g" data-a="use">Użyj w Outreach</button><button class="btn o" data-a="copy">Kopiuj</button>':'')+(i.kind==='post'||i.kind==='research'?'<button class="btn g" data-a="copy">Kopiuj</button>':'')+(i.kind==='lead'&&d.added?'<span class="sub" style="align-self:center">w Outreach ✓</span>':'')+'<button class="btn o" data-a="no">Usuń</button>';
   const edit=i.kind==='lead'?`<input data-f="email" value="${aesc(d.email)}" placeholder="email"><input data-f="phone" value="${aesc(d.phone)}" placeholder="telefon"><textarea data-f="why" rows="3">${aesc(d.why)}</textarea>`:`<input data-f="title" value="${aesc(i.title)}"><textarea data-f="body" rows="10">${aesc(d.body)}</textarea>`;
   return `<div class="aiit" style="--c:${a.c}" data-id="${aesc(i.id)}"><div class="who">${a.n} · ${{lead:'Nowy potencjalny klient',email:'Mail',post:'Marketing',research:'Wyniki'}[i.kind]||''}${i.by?' · zlecił '+aesc(i.by):''}</div><div class="t">${aesc(i.title)}</div>${ed?edit:`<div class="d">${aesc(body)}</div>`}${meta?`<div class="meta">${meta}</div>`:''}${i.kind==='post'&&!ed&&AIG?AIG.gfxHtml(i):''}<div class="acts">${acts}</div></div>`}
+/* after a dropped connection: ask every 15 s (up to 6 minutes) whether the worker has finished */
+function aiWatch(k,before){let n=0;toast(AIA[k].n+' dalej pracuje. Wynik pojawi się sam.');
+  const tick=async()=>{n++;try{const d=await api({action:'admin_ai'});if(d.ok){const l=(d.log||[])[0];if(l&&JSON.stringify(l)!==JSON.stringify(before)&&l.agent===k){aiSt=d;aiBusy[k]=false;toast(AIA[k].n+': '+l.text);if(tab==='__ai')renderAi();return}}}catch(x){}
+    if(n<24)setTimeout(tick,15000);else{aiBusy[k]=false;toast(AIA[k].n+': brak odpowiedzi. Kliknij Odśwież za chwilę.',true);if(tab==='__ai')renderAi()}};
+  setTimeout(tick,15000)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='__ai'&&aiSt)aiLoad()});
 function aiModeDef(k){for(const g of AI_MODES[k])for(const m of g[1])if(m[0]===aiMode[k])return m;return AI_MODES[k][0][1][0]}
 function aiForm(){const k=aiSel,m=aiModeDef(k),fs=m[2].split(' ').filter(Boolean),f=aiF,has=x=>fs.includes(x);
   const inp=(key,label,ph)=>`<label>${label}<input data-k="${key}" value="${aesc(f[key])}"${ph?` placeholder="${aesc(ph)}"`:''}></label>`;
@@ -2523,7 +2529,7 @@ function renderAi(){
   w.innerHTML=`<div class="aimain"><div class="aioffice">${aiOffice()}<div class="ailive"><b>NA ŻYWO</b> · ${busyN?Object.keys(aiBusy).filter(k=>aiBusy[k]).map(k=>AIA[k].n).join(', ')+' pracuje…':'Cisza w biurze. Kliknij pracownika, żeby dać mu zadanie.'}</div></div>
 <div class="obox aipanel"><div class="aitabs">${Object.keys(AIA).map(k=>`<button type="button" class="btn ${aiSel===k?'g':'o'}" data-sel="${k}"><i style="background:${AIA[k].c}"></i>${AIA[k].n}</button>`).join('')}</div>${aiForm()}
 <div class="sub" style="margin-top:10px">Dziś: ${aiSt.used} z ${aiSt.limit} zadań.${aiSt.hasKey?'':' <b style="color:#8F1D12">Brak klucza ANTHROPIC_API_KEY w Cloudflare: pracownicy nie ruszą.</b>'}</div></div></div>
-<div class="aiside"><div class="obox"><h3>Czeka na Ciebie (${W.length})</h3>${W.length?W.map(aiCard).join(''):'<div class="sub">Na razie nic. Daj zadanie pracownikowi.</div>'}${W.length>1?'<div class="acts"><button class="btn g" data-all="ok">Zatwierdź wszystkie</button><button class="btn r" data-all="no">Odrzuć wszystkie</button></div>':''}</div>
+<div class="aiside"><div class="obox"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Czeka na Ciebie (${W.length})<button class="btn o" data-reload="1" style="padding:6px 12px;font-size:.85rem">Odśwież</button></h3>${W.length?W.map(aiCard).join(''):'<div class="sub">Na razie nic. Daj zadanie pracownikowi.</div>'}${W.length>1?'<div class="acts"><button class="btn g" data-all="ok">Zatwierdź wszystkie</button><button class="btn r" data-all="no">Odrzuć wszystkie</button></div>':''}</div>
 <div class="obox"><h3>Zatwierdzone (${A.length})</h3>${fresh.length?`<button class="btn g" data-out="1" style="margin-bottom:10px">Dodaj ${fresh.length} ${fresh.length===1?'firmę':'firm'} do Outreach</button>`:''}${A.length?A.slice(0,40).map(aiCard).join(''):'<div class="sub">Tu trafią rzeczy, które zatwierdzisz.</div>'}</div>
 <div class="obox"><h3>Dziennik</h3><div class="ailog">${(aiSt.log||[]).slice(0,30).map(l=>`<div><b>${aesc((AIA[l.agent]||{}).n||'')}</b> · ${aesc(l.text)} · ${aesc(new Date(l.at).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${l.by?' · '+aesc(l.by):''}</div>`).join('')||'<div class="sub">Brak działań.</div>'}</div></div></div>`;
   list.appendChild(w);if(AIG)AIG.drawAll();
@@ -2540,8 +2546,12 @@ function renderAi(){
     const t=e.target.closest('button');if(!t)return;
     if(t.dataset.sel){aiSel=t.dataset.sel;renderAi();return}
     if(t.dataset.s){aiF.sector=t.dataset.s;renderAi();return}
-    if(t.dataset.run){const k=t.dataset.run,task=Object.assign({mode:aiMode[k]},aiF,{sit:aiF.sit||''});
-      aiBusy[k]=true;renderAi();const d=await aiDo({action:'admin_ai_run',agent:k,task});aiBusy[k]=false;if(d)toast(AIA[k].n+': '+(d.added?'gotowe ('+d.added+'), sprawdź „Czeka na Ciebie”.':'nic nowego tym razem.'));if(tab==='__ai')renderAi();return}
+    if(t.dataset.run){const k=t.dataset.run,task=Object.assign({mode:aiMode[k]},aiF,{sit:aiF.sit||''}),before=(aiSt.log||[])[0];
+      aiBusy[k]=true;renderAi();let d=null,lost=false;
+      try{d=await api({action:'admin_ai_run',agent:k,task});if(d&&d.ok)aiSt=d;else if(d)toast(d.message||'Nie udało się',true)}catch(x){lost=true}
+      if(lost){aiWatch(k,before);return}   // the connection dropped (phone asleep, long task): the server keeps working, so keep checking
+      aiBusy[k]=false;if(d&&d.ok)toast(AIA[k].n+': '+(d.added?'gotowe ('+d.added+'), sprawdź „Czeka na Ciebie”.':'nic nowego tym razem.'));if(tab==='__ai')renderAi();return}
+    if(t.dataset.reload){aiSt=null;renderAi();return}
     if(t.dataset.all){const ids=aiSt.items.filter(i=>i.status==='wait').map(i=>i.id);aiDo({action:t.dataset.all==='ok'?'admin_ai_ok':'admin_ai_no',ids});return}
     if(t.dataset.out){t.disabled=true;const d=await aiDo({action:'admin_ai_outreach'});if(d&&d.outreach){toast('Dodano do Outreach: '+d.outreach.added+(d.outreach.skipped?', pominięto '+d.outreach.skipped+' (już były lub błędny email)':'')+'.');outItems=null}return}
     const box=t.closest('.aiit');if(!box)return;const id=box.dataset.id,it=aiSt.items.find(x=>x.id===id);if(!it)return;const a=t.dataset.a;
