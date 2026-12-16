@@ -5115,6 +5115,29 @@ function aiState() {
   return { ok: true, items: aiItems(), log: log, used: Number(props().getProperty(aiToday()) || 0), limit: aiLimit(), hasKey: !!(RT.env && RT.env.ANTHROPIC_API_KEY), sit: props().getProperty('ai_situation') || '' };
 }
 const aiNorm = s => String(s || '').toLowerCase().replace(/\b(ltd|limited|llp|plc|uk|the)\b/g, '').replace(/[^a-z0-9]/g, '');
+/* Maks reads the whole public website (every page in its sitemap) before a website check */
+async function aiFetchSite() {
+  const base = 'https://www.prjlogistics.co.uk';
+  let urls = [base + '/'];
+  try {
+    const r = await fetch(base + '/sitemap.xml', { signal: AbortSignal.timeout(10000) });
+    if (r.ok) { const l = [...(await r.text()).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m => m[1]).filter(u => /^https:\/\/(www\.)?prjlogistics\.co\.uk\//.test(u)); if (l.length) urls = l.slice(0, 30); }
+  } catch (e) {}
+  const pages = await Promise.all(urls.map(async u => {
+    try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); return r.ok ? aiPageText(u, await r.text()) : 'PAGE ' + u + ' -> HTTP ' + r.status; }
+    catch (e) { return 'PAGE ' + u + ' -> could not load'; }
+  }));
+  return { pages: urls.length, text: pages.join('\n\n').slice(0, 100000) };
+}
+function aiPageText(u, h) {
+  const strip = x => String(x).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, ' ').trim();
+  const pick = re => { const m = re.exec(h); return m ? strip(m[1]) : ''; };
+  const title = pick(/<title[^>]*>([\s\S]*?)<\/title>/i), desc = pick(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i);
+  const heads = [...h.matchAll(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi)].map(m => 'H' + m[1] + ': ' + strip(m[2])).filter(x => x.length > 4).slice(0, 25);
+  const imgs = (h.match(/<img\b/gi) || []).length, noAlt = (h.match(/<img\b(?![^>]*\balt=["'][^"']+)[^>]*>/gi) || []).length;
+  const body = strip(h.replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, ' '));
+  return 'PAGE ' + u + '\nTitle: ' + title + '\nMeta description: ' + (desc || '(none)') + '\nWords: ' + body.split(' ').length + ', images: ' + imgs + ' (without alt text: ' + noAlt + ')\n' + heads.join('\n') + '\nText: ' + body.slice(0, 3200);
+}
 /* What the business looks like, from the panel's own data, for Maks (summed up: no emails or phone numbers are sent) */
 function aiSnapshot() {
   const tz = 'Europe/London', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), r2 = n => Math.round(n * 100) / 100;
@@ -5272,6 +5295,10 @@ function aiPrepare(d) {
     else if (mode === 'judge') { const idea = cleanText(t.idea, 600); if (!idea) return { ok: false, message: 'Maks: wpisz swój pomysł.' };
       research('Ocena pomysłu', 'ocena pomysłu', head + 'The owner\'s idea: "' + idea + '". Assess it in Polish against our data: pros, cons, risks, rough costs and payback, what to check cheaply first, a simpler alternative if there is one, and a clear verdict (go, test first, or not now) with the reason. Use current UK information where it helps.' + honest + AI_ONEJSON, 1); }
     else if (mode === 'goals') research('Cele tygodnia', 'cele tygodnia', head + 'Set this week\'s goals in Polish: 3-5 for Patryk and 3-5 for Paweł, each measurable (a number and a day), split fairly, all linked to growing the business. Add one shared goal and a 5-minute Friday check-in list.' + honest + AI_ONEJSON, 0);
+    else if (mode === 'website') { const site = d._site || { pages: 0, text: '' }, focus = cleanText(t.focus, 300);
+      if (!site.text) return { ok: false, message: 'Maks nie mógł wczytać strony prjlogistics.co.uk. Spróbuj za chwilę.' };
+      research('Analiza strony', 'analiza strony (' + site.pages + ' podstron)', head + 'Here is the text of every page of our public website prjlogistics.co.uk (from its sitemap):\n"""\n' + site.text + '\n"""\n' + (focus ? 'The owner especially wants to know: ' + focus + '\n' : '') +
+        'Audit the website in Polish as a growth adviser, aiming to win more business customers: 1) first impression: is it clear in 5 seconds what we do, for whom and how to book; 2) what business buyers look for that is missing or weak (how pricing works, insurance, account and invoice terms, response time, proof such as reviews, photos and examples); 3) page by page: weak titles or meta descriptions, thin or repeated pages, missing or weak calls to action, images without alt text; 4) local search: which town, route, industry and service pages to add or improve, based on our real customers and routes above; 5) problems you can see from the text; 6) the 10 best actions ordered by impact against effort, saying for each who should do it (Nikodem for web text, Oliwia, Logan, or the owners) and quoting the exact page URL.' + honest + AI_ONEJSON, 0); }
     else if (mode === 'office') research('Ocena pracy biura', 'ocena biura', head + 'Look at what our AI office has done so far. In Polish: which sectors and tasks look most promising given our real customers, what is stuck, what to do more and less of, and the next 5 tasks to give Logan, Oliwia and Nikodem.' + honest + AI_ONEJSON, 0);
     else return { ok: false, message: 'Nieznane zadanie.' };
   }
@@ -5386,6 +5413,7 @@ async function inSheets(env, ctx, origin, fn) {
 }
 async function aiRunRequest(env, ctx, origin, d) {
   const reply = o => new Response(JSON.stringify(o), { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CORS) });
+  if (d) { delete d._site; if (d.agent === 'maks' && d.task && d.task.mode === 'website') d._site = await aiFetchSite(); }   // only the server fills this
   const p = await inSheets(env, ctx, origin, () => aiPrepare(d));
   if (!p || !p.ok) return reply(p || { ok: false, message: 'Server error.' });
   const res = await aiCall(env, p);
