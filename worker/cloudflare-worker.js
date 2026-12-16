@@ -988,6 +988,7 @@ async function handleAdmin(d, out) {
       if (d.action === 'admin_outreach_delete') return send(outreachDelete(cleanText(d.id, 20)));
       if (d.action === 'admin_outreach_email') return send(outreachEmail(d, auth.name));
       if (d.action === 'admin_outreach_email_many') return send(outreachEmailMany(d, auth.name));
+      if (/^admin_out_daily(_make|_remove|_on)?$/.test(String(d.action))) return send(outDailyAdmin(d));
       if (d.action === 'admin_timeoff_save') return send(timeOffSave(d, auth.name));
       if (d.action === 'admin_day_role') return send(dayRoleSave(d));
       if (d.action === 'admin_details_save') return send(adminDetailsSave(sh, d, auth.name));
@@ -4527,6 +4528,51 @@ function outreachDelete(id) {
   return { ok: false, message: 'Not found.' };
 }
 
+/* ---------- Oliwia's daily pack: Monday to Friday at 9am she picks 10 companies from the Outreach list that were never emailed
+   (Ltd, with an email address, oldest first). Nothing is sent by itself: the pack waits in the Outreach tab for "Send all",
+   and the phones get a notification. Saved in the hidden setting out_daily; out_daily_off = 1 turns it off. ---------- */
+function outDailyGet() { try { return JSON.parse(props().getProperty('out_daily') || 'null'); } catch (e) { return null; } }
+function outDailyToday() { return Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'); }
+function outDailyEligible(all, skip) {
+  return all.filter(o => o.status === 'todo' && !o.emailedAt && o.ltd && validEmail(o.email) && skip.indexOf(o.id) < 0)
+    .sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)));
+}
+function outDailyMake() {
+  const cur = outDailyGet(), removed = (cur && cur.removed) || [];
+  const all = allOutreach(), free = outDailyEligible(all, removed);
+  const pack = { date: outDailyToday(), ids: free.slice(0, 10).map(o => o.id), removed: removed.slice(-500) };
+  props().setProperty('out_daily', JSON.stringify(pack));
+  return { pack: pack, left: free.length - pack.ids.length };
+}
+function outDailyDue() {   // a weekday, 9am or later, switched on, no pack yet today
+  const now = new Date(), cur = outDailyGet();
+  return props().getProperty('out_daily_off') !== '1' && Utilities.formatDate(now, 'Europe/London', 'HH') >= '09' && ['Sat', 'Sun'].indexOf(Utilities.formatDate(now, 'Europe/London', 'EEE')) < 0 && !(cur && cur.date === outDailyToday());
+}
+function outDailyState() {
+  if (outDailyDue()) outDailyMake();   // the panel was opened before the hourly timer made today's pack
+  const p = outDailyGet(), all = allOutreach(), on = props().getProperty('out_daily_off') !== '1';
+  const removed = (p && p.removed) || [], left = outDailyEligible(all, removed.concat(p && p.date === outDailyToday() ? p.ids : [])).length;
+  if (!p || p.date !== outDailyToday()) return { ok: true, on: on, pack: null, left: left };
+  return { ok: true, on: on, left: left, pack: { date: p.date, items: p.ids.map(id => all.find(o => o.id === id)).filter(Boolean) } };
+}
+function outDailyAdmin(d) {
+  if (d.action === 'admin_out_daily_make') outDailyMake();
+  else if (d.action === 'admin_out_daily_remove') {
+    const p = outDailyGet(), id = cleanText(d.id, 20);
+    if (p && id) { p.ids = p.ids.filter(x => x !== id); if (p.removed.indexOf(id) < 0) p.removed.push(id); props().setProperty('out_daily', JSON.stringify(p)); }
+  }
+  else if (d.action === 'admin_out_daily_on') { if (d.on) props().deleteProperty('out_daily_off'); else props().setProperty('out_daily_off', '1'); }
+  return outDailyState();
+}
+function outDailyCron() {   // called by the hourly Cron Trigger
+  if (props().getProperty('out_daily_off') === '1') return null;
+  if (!outDailyDue() || Utilities.formatDate(new Date(), 'Europe/London', 'HH') > '11') return null;
+  const r = outDailyMake();
+  if (r.pack.ids.length) notifyPhones('📬 Oliwia: ' + r.pack.ids.length + ' maili do firm czeka na wysłanie (panel → Outreach → Paczka na dziś).' + (r.left < 20 ? ' Na liście zostało już tylko ' + r.left + ' firm do pierwszego maila.' : ''));
+  else notifyPhones('📬 Oliwia: brak firm do pierwszego maila na liście Outreach. Dodaj nowe firmy (np. od Logana).');
+  return r.pack.ids.length;
+}
+
 /* ---------- networking lead form (meet.html): people we meet add their own details to the Outreach list ---------- */
 function handleLeadSubmit(d, out) {
   const send = o => out.setContent(JSON.stringify(o));
@@ -5534,6 +5580,7 @@ async function nightly(env, ctx, cron) {
     RT = rt; await rt.preload();
     if (hour === 3 || !cron || cron === '0 3 * * *') out = await cleanUpOldData();
     out.reviews = autoReviewRequests();
+    try { out.outDaily = outDailyCron(); } catch (e) { logError('Daily outreach pack failed: ' + e); }
     await rt.flush();
     for (const j of rt.queue.splice(0)) { try { await j(); } catch (e) { await logDirect(env, 'Background task failed: ' + e); } }
   };

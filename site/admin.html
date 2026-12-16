@@ -1989,6 +1989,40 @@ function oDup(name,email){const n=oNorm(name),em=String(email||'').trim().toLowe
 async function loadOutreach(){if(outBusy)return;outBusy=true;try{const d=await api({action:'admin_outreach'});if(d.ok)outItems=d.items;else toast(d.message||'Could not load',true)}catch(e){toast('Could not connect',true)}outBusy=false;if(tab==='__out')renderOutreach()}
 async function oSave(item,quiet){try{const d=await api({action:'admin_outreach_save',item});if(!d.ok){toast(d.message||'Not saved',true);return null}
   const i=outItems.findIndex(x=>x.id===d.item.id);if(i>=0)outItems[i]=d.item;else outItems.push(d.item);if(!quiet)renderOutreach();return d.item}catch(e){toast('Could not connect',true);return null}}
+/* ---------- Oliwia's daily pack (Mon–Fri 9am): 10 companies never emailed, waiting for "Send all" ---------- */
+let odSt=null,odBusy=false;
+async function odLoad(){if(odBusy)return;odBusy=true;try{const d=await api({action:'admin_out_daily'});if(d.ok)odSt=d}catch(e){}odBusy=false;if(tab==='__out')renderOutreach()}
+async function odDo(o){try{const d=await api(o);if(d.ok){odSt=d;if(tab==='__out')renderOutreach()}else toast(d.message||'Nie udało się',true)}catch(e){toast('Could not connect',true)}}
+const odLaw=r=>/solicit|lawyer|legal|law firm|conveyanc|account/i.test((r.sector||'')+' '+(r.name||''));
+function outDailyBox(){
+  const box=el('div','obox');box.style.borderLeft='4px solid #E86FA8';
+  const h=el('h3','','📬 Paczka Oliwii na dziś');box.appendChild(h);
+  if(!odSt){box.appendChild(el('div','sub','Ładuję…'));odLoad();return box}
+  const sw=el('label','');sw.style.cssText='display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:.92rem;margin:0 0 8px';
+  const cb=el('input');cb.type='checkbox';cb.style.width='auto';cb.checked=odSt.on;cb.onchange=()=>odDo({action:'admin_out_daily_on',on:cb.checked});
+  sw.append(cb,'Codziennie pon–pt o 9:00 przygotuj 10 firm (wysyłasz ty)');box.appendChild(sw);
+  const p=odSt.pack,today=new Date().toDateString();
+  if(!p){box.appendChild(el('div','sub','Na dziś nie ma jeszcze paczki. Firm do pierwszego maila na liście: '+odSt.left+'.'));
+    const mk=el('button','btn g','Przygotuj paczkę teraz');mk.type='button';mk.onclick=()=>{mk.disabled=true;odDo({action:'admin_out_daily_make'})};const a=el('div','acts');a.appendChild(mk);box.appendChild(a);return box}
+  const sent=r=>r.emailedAt&&new Date(r.emailedAt).toDateString()===today;
+  const todo=p.items.filter(r=>!sent(r)&&r.status==='todo');
+  box.appendChild(el('div','sub',p.items.length?('Do wysłania: '+todo.length+' z '+p.items.length+'. Szablon: '+((settings&&settings.outreachTpl)?'twój zapisany':'standardowy')+' (kancelarie i księgowi: szablon dla kancelarii). Po tej paczce zostanie '+odSt.left+' firm do pierwszego maila.'):'Brak firm do pierwszego maila (Ltd z adresem email, status „To contact”). Dodaj firmy, np. od Logana.'));
+  p.items.forEach(r=>{const row=el('div','');row.style.cssText='display:flex;gap:10px;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)';
+    const t=el('div','');t.appendChild(el('b','',r.name));t.appendChild(el('div','sub',[r.sector,r.area,r.email].filter(Boolean).join(' · ')+(odLaw(r)?' · szablon dla kancelarii':'')));row.appendChild(t);
+    if(sent(r))row.appendChild(el('span','sub','wysłany ✓'));
+    else{const x=el('button','btn o','Usuń');x.type='button';x.title='Usuń z paczki i nie proponuj więcej';x.onclick=()=>odDo({action:'admin_out_daily_remove',id:r.id});row.appendChild(x)}
+    box.appendChild(row)});
+  if(todo.length){const a=el('div','acts');
+    const go=el('button','btn g','Wyślij '+todo.length+' '+(todo.length===1?'mail':'maili'));go.type='button';
+    const pv=el('button','btn o','Podgląd maila');pv.type='button';pv.onclick=()=>{const tpl=(settings&&settings.outreachTpl)||OUT_TPL;outDraft={subject:tpl.subject,body:tpl.body};outSel=new Set(todo.filter(r=>!odLaw(r)).map(r=>r.id));renderOutreach();setTimeout(()=>{const m=$('ocompose');if(m)m.scrollIntoView({block:'start'})},200);toast('To jest mail, który pójdzie. Możesz go zmienić i kliknąć „Save as my template”.')};
+    go.onclick=async()=>{let signer='';try{signer=localStorage.getItem('prj_sign')||''}catch(e){}if(!drivers.includes(signer)){const me0=(($('who')&&$('who').textContent)||'').replace(/^Hi,?\s*/,'').trim();signer=drivers.includes(me0)?me0:drivers[0]}
+      if(!confirm('Wysłać '+todo.length+' maili? Każda firma dostanie osobny mail ze swoją nazwą, podpisany: '+signer+'.'))return;go.disabled=true;go.textContent='Wysyłam…';
+      const groups=[[todo.filter(r=>!odLaw(r)),(settings&&settings.outreachTpl)||OUT_TPL],[todo.filter(odLaw),(settings&&settings.outreachTplLaw)||OUT_TPL_LAW]];let ok=0;const skip=[];
+      try{for(const [rs,tpl] of groups){if(!rs.length)continue;const d=await api({action:'admin_outreach_email_many',ids:rs.map(r=>r.id),subject:tpl.subject,body:tpl.body,signAs:signer});if(!d.ok){toast(d.message||'Nie wysłano',true);break}
+        d.results.forEach(x=>{if(x.ok){ok++;if(x.item&&outItems)outItems=outItems.map(y=>y.id===x.id?x.item:y)}else skip.push(x.name+': '+x.reason)})}}catch(e){toast('Could not connect',true)}
+      toast('Wysłano '+ok+(skip.length?', pominięto '+skip.length+' ('+skip.slice(0,3).join('; ')+')':'')+'.');odSt=null;renderOutreach()};
+    a.append(go,pv);box.appendChild(a)}
+  return box}
 function renderOutreach(){
   const list=$('list');const keep=document.activeElement&&document.activeElement.id;list.textContent='';
   if(!outItems){list.appendChild(el('div','empty','Loading the list…'));loadOutreach();return}
@@ -1998,6 +2032,7 @@ function renderOutreach(){
   [['all','All companies',outItems.length],['net','Met at networking',outItems.filter(r=>r.sector==='Networking').length],['todo','To contact',c('todo')],['due','Follow-up due',outItems.filter(oDue).length],['emailed','Emailed',c('emailed')+c('followup')],['replied','Replied',c('replied')],['customer','Customers',c('customer')],['today','Emailed today',sentToday+' / 20']].forEach(([k,t,n])=>{
     const b=el('button','rtile');b.type='button';b.style.cssText='text-align:left;border:0;cursor:'+(k==='today'?'default':'pointer')+';font:inherit;color:inherit'+(outFilter===k?';outline:2px solid var(--green)':'');b.appendChild(el('span','',t));const v=el('b','',String(n));if(k==='due'&&n)v.style.color='#8A5A00';b.appendChild(v);if(k!=='today')b.onclick=()=>{outFilter=outFilter===k?'all':k;renderOutreach()};tiles.appendChild(b)});
   list.appendChild(tiles);
+  list.appendChild(outDailyBox());
   // add form
   const box=el('div','obox');box.appendChild(el('h3','','➕ Add a company'));
   const f=el('form');f.autocomplete='off';const g=el('div','grid2');

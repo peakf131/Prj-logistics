@@ -615,6 +615,7 @@ function handleAdmin(d, out) {
       if (d.action === 'admin_partner_pw') return send(partnerSetPassword(d, auth.name));
       if (/^admin_agr_/.test(String(d.action))) return send(agrAdmin(d, auth.name));
       if (/^admin_ai/.test(String(d.action))) return send({ ok: false, message: 'Biuro AI działa tylko na serwerze Cloudflare.' });
+      if (/^admin_out_daily/.test(String(d.action))) return send({ ok: false, message: 'Codzienna paczka działa tylko na serwerze Cloudflare.' });
       if (d.action === 'admin_broker_status') return send(brokerStatus(d, auth.name));
       if (d.action === 'admin_broker_delete') return send(brokerDelete(d.id));
       if (d.action === 'admin_broker_pod') return send(brokerPod(d, auth.name));
