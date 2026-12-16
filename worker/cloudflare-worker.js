@@ -5089,7 +5089,7 @@ async function handleImport(env, body) {
    request queue, so the website and the drivers' app never wait for it.
    Sheet "AiOffice": ID | Agent | Kind | Status | Title | Data (JSON) | Added | Updated | By       (status: wait | ok) */
 const AI_SHEET = 'AiOffice';
-const AI_AGENTS = { logan: 'Logan', oliwia: 'Oliwia', nikodem: 'Nikodem' };
+const AI_AGENTS = { logan: 'Logan', oliwia: 'Oliwia', nikodem: 'Nikodem', maks: 'Maks' };
 const AI_FACTS = 'PRJ Logistics Ltd: same-day van courier based in Reading and Wokingham (Berkshire, UK). We collect locally (Reading, Wokingham, Bracknell, Newbury, Maidenhead, Ascot and nearby) and deliver anywhere in the UK the same day. One van, one load, driven straight there with no stops in between. Photo of the load at collection and signed proof of delivery. One clear price before booking, no hidden extras; not VAT registered, so no VAT is added. Goods in transit and public liability insurance. Carries parcels, documents, urgent spare parts, boxes, stock and pallets up to 1,100 kg, trade materials, tools, site deliveries (kitchens, joinery, solar, office equipment). Agreed rates and invoice terms for regular business customers. Real people to call, not a call centre. Phones 07749 818335 and 07598 888192, www.prjlogistics.co.uk, contact@prjlogistics.co.uk.';
 function aiSheet() {
   const ss = SpreadsheetApp.getActive();
@@ -5112,9 +5112,63 @@ function aiLog(agent, text, by) {
 }
 function aiState() {
   let log = []; try { log = JSON.parse(props().getProperty('ai_log') || '[]'); } catch (e) {}
-  return { ok: true, items: aiItems(), log: log, used: Number(props().getProperty(aiToday()) || 0), limit: aiLimit(), hasKey: !!(RT.env && RT.env.ANTHROPIC_API_KEY) };
+  return { ok: true, items: aiItems(), log: log, used: Number(props().getProperty(aiToday()) || 0), limit: aiLimit(), hasKey: !!(RT.env && RT.env.ANTHROPIC_API_KEY), sit: props().getProperty('ai_situation') || '' };
 }
 const aiNorm = s => String(s || '').toLowerCase().replace(/\b(ltd|limited|llp|plc|uk|the)\b/g, '').replace(/[^a-z0-9]/g, '');
+/* What the business looks like, from the panel's own data, for Maks (summed up: no emails or phone numbers are sent) */
+function aiSnapshot() {
+  const tz = 'Europe/London', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), r2 = n => Math.round(n * 100) / 100;
+  const since = Utilities.formatDate(new Date(Date.now() - 365 * 864e5), tz, 'yyyy-MM-dd');
+  const months = {}, cust = {}, routes = {}, dows = {}, lines = [];
+  const mo = m => (months[m] = months[m] || { jobs: 0, money: 0, diary: 0, gmt: 0, spend: 0 });
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  try {
+    const rows = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME).getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i], st = String(r[1]).trim(); if (['Delivered', 'Booked', 'Collected'].indexOf(st) < 0) continue;
+      const day = String(jobDay(r[13], r[2]) || ''); if (!day || day < since) continue;
+      const v = priceNum(r[18] || r[21]), m = mo(day.slice(0, 7)); m.jobs++; m.money += v;
+      const biz = invoiceBusiness(r), name = biz ? (String(r[28] || '').trim() || String(r[11] || '').trim() || 'Business (no name)') : 'Private customers';
+      const c = cust[name] = cust[name] || { jobs: 0, money: 0, first: day, last: day, towns: {}, type: biz ? 'business' : 'private' };
+      c.jobs++; c.money += v; if (day < c.first) c.first = day; if (day > c.last) c.last = day;
+      const rt = (areaOf(r[8]) || '?') + ' -> ' + (areaOf(r[9]) || '?'); routes[rt] = (routes[rt] || 0) + 1; c.towns[areaOf(r[9]) || '?'] = 1;
+      const w = DOW[new Date(day + 'T12:00:00Z').getUTCDay()]; dows[w] = (dows[w] || 0) + 1;
+    }
+  } catch (e) {}
+  try { diaryList('').forEach(x => { if (x.date < since) return; const m = mo(x.date.slice(0, 7)); m.diary += Number(x.amount) || 0;
+    const name = (x.client || 'Diary runs') + ' (regular runs)'; const c = cust[name] = cust[name] || { jobs: 0, money: 0, first: x.date, last: x.date, towns: {}, type: 'regular runs' };
+    c.jobs++; c.money += Number(x.amount) || 0; if (x.date < c.first) c.first = x.date; if (x.date > c.last) c.last = x.date; }); } catch (e) {}
+  try { const sh = brokerSheet(); sh.getDataRange().getValues().slice(1).filter(r => r[0]).map(brokerRow).forEach(b => { if (!b.date || b.date < since) return; mo(b.date.slice(0, 7)).gmt += Number(b.commission) || 0;
+    const name = (b.customer || 'Broker job') + ' (via ' + (b.partner || 'GMT') + ')'; const c = cust[name] = cust[name] || { jobs: 0, money: 0, first: b.date, last: b.date, towns: {}, type: 'broker' };
+    c.jobs++; c.money += Number(b.commission) || 0; if (b.date < c.first) c.first = b.date; if (b.date > c.last) c.last = b.date; }); } catch (e) {}
+  const spendCat = {};
+  try { spendList().forEach(s => { if (s.date < since) return; mo(s.date.slice(0, 7)).spend += s.amount; spendCat[s.category || 'other'] = (spendCat[s.category || 'other'] || 0) + s.amount; }); } catch (e) {}
+  lines.push('Today: ' + today + '. Data covers the last 12 months.');
+  lines.push('By month (own jobs: count, £; regular runs £; broker commission £; spending £):');
+  Object.keys(months).sort().forEach(k => { const m = months[k]; lines.push('  ' + k + ': ' + m.jobs + ' jobs £' + r2(m.money) + ', runs £' + r2(m.diary) + ', broker £' + r2(m.gmt) + ', spend £' + r2(m.spend)); });
+  const cl = Object.keys(cust).map(k => Object.assign({ name: k }, cust[k])).sort((a, b) => b.money - a.money);
+  lines.push('Customers (' + cl.length + '), by money (name | type | jobs | £ | first | last | delivery towns):');
+  cl.slice(0, 60).forEach(c => lines.push('  ' + c.name + ' | ' + c.type + ' | ' + c.jobs + ' | £' + r2(c.money) + ' | ' + c.first + ' | ' + c.last + ' | ' + Object.keys(c.towns).slice(0, 6).join(', ')));
+  lines.push('Top routes: ' + Object.keys(routes).sort((a, b) => routes[b] - routes[a]).slice(0, 15).map(k => k + ' (' + routes[k] + ')').join('; '));
+  lines.push('Jobs by weekday: ' + DOW.map(d => d + ' ' + (dows[d] || 0)).join(', '));
+  lines.push('Spending by category (12 months): ' + Object.keys(spendCat).map(k => k + ' £' + r2(spendCat[k])).join(', '));
+  try { const open = invoiceRows().filter(v => !v.status); lines.push('Unpaid invoices: ' + open.length + ', total £' + r2(open.reduce((t, v) => t + priceNum(v.total), 0)) + (open.length ? ', oldest from ' + open.map(v => v.created.slice(0, 10)).sort()[0] : '')); } catch (e) {}
+  try { const o = allOutreach(); const st = {}; o.forEach(x => { st[x.status] = (st[x.status] || 0) + 1; }); lines.push('Outreach list: ' + o.length + ' companies (' + Object.keys(st).map(k => k + ' ' + st[k]).join(', ') + ')'); } catch (e) {}
+  try { const rv = reviewsSheet().getDataRange().getValues().slice(1).filter(r => r[2]); lines.push('Reviews: ' + rv.length + (rv.length ? ', average ' + r2(rv.reduce((t, r) => t + (Number(r[2]) || 0), 0) / rv.length) + ' stars' : '')); } catch (e) {}
+  try { const g = JSON.parse(props().getProperty('goals') || '{}'); if (g && Object.keys(g).length) lines.push('Goals set in the panel: ' + JSON.stringify(g).slice(0, 400)); } catch (e) {}
+  return lines.join('\n').slice(0, 60000);
+}
+function aiOfficeStats(items) {
+  const by = f => { const m = {}; items.forEach(i => { const k = f(i); if (k) m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort((a, b) => m[b] - m[a]).slice(0, 15).map(k => k + ': ' + m[k]).join(', ') || 'none'; };
+  const L = items.filter(i => i.kind === 'lead');
+  let log = []; try { log = JSON.parse(props().getProperty('ai_log') || '[]'); } catch (e) {}
+  return 'Leads ' + L.length + ' (waiting ' + L.filter(i => i.status === 'wait').length + ', approved ' + L.filter(i => i.status === 'ok').length + ', added to Outreach ' + L.filter(i => i.data.added).length + ', with email ' + L.filter(i => i.data.email).length + '). Leads by sector: ' + by(i => i.kind === 'lead' && i.data.sector) +
+    '. Emails by type: ' + by(i => i.kind === 'email' && String(i.data.company || '').split(' · ')[0]) + '. Posts: ' + items.filter(i => i.kind === 'post').length + '. Research: ' + by(i => i.kind === 'research' && i.data.tag) + '. Recent log: ' + (log.slice(0, 25).map(l => l.agent + ': ' + l.text).join(' | ') || 'none');
+}
+const AI_LEADJSON = sec => '\nReply with ONLY a JSON array: [{"name":"","email":"","phone":"","town":"","sector":"' + sec + '","website":"https://...","ltd":true,"why":"one sentence in Polish","source":"https://... where you found the details"}]';
+const AI_LRULES = 'Use only businesses you can confirm exist from search results. Prefer limited companies (Ltd, LLP, PLC), because UK rules allow marketing emails to them. Email: give a generic company address (info@, sales@, office@...) ONLY if it appears in a source; never guess or build one, leave "" otherwise. Phone the same way.';
+const AI_RESJSON = '\nReply with ONLY a JSON array: [{"title":"","body":"Polish","url":"https://...","source":""}]';
+const AI_ONEJSON = '\nReply with ONLY JSON: {"title":"short Polish title","body":"Polish, short sections with lists, plain language"}';
 /* first turn: check who is asking, the limit, and build the task */
 function aiPrepare(d) {
   const auth = checkAdmin(d);
@@ -5123,45 +5177,111 @@ function aiPrepare(d) {
   const agent = String(d.agent || ''); if (!AI_AGENTS[agent]) return { ok: false, message: 'Nieznany pracownik.' };
   const used = Number(props().getProperty(aiToday()) || 0);
   if (used >= aiLimit()) return { ok: false, message: 'Dzienny limit zadań (' + aiLimit() + ') wykorzystany. Jutro biuro znów pracuje.' };
-  const t = d.task || {}, items = aiItems();
-  const rules = 'Write in natural British English, warm and professional, under 170 words, no exaggeration, no invented numbers, clients or testimonials. Do not mention other courier companies. Do not add a signature or footer (our system adds them); end with "Kind regards,". Make it clear they can simply reply or call 07749 818335.';
-  const extra = cleanText(t.extra, 300);
-  let user = '', search = false, label = '', meta = {};
+  const t = d.task || {}, items = aiItems(), mode = cleanText(t.mode, 20);
+  const today = Utilities.formatDate(new Date(), 'Europe/London', 'd MMMM yyyy');
+  const extra = cleanText(t.extra, 400), name = cleanText(t.name, 120), text = String(t.text || '').replace(/\r/g, '').slice(0, 6000);
+  const sector = cleanText(t.sector, 60) || 'local businesses', town = cleanText(t.town, 40) || 'Reading', n = Math.max(3, Math.min(12, Number(t.count) || 8));
+  const need = (v, msg) => v ? null : { ok: false, message: msg };
+  let user = '', search = false, label = '', meta = { mode: mode }, out = '';
+  const known = items.filter(i => i.kind === 'lead').map(i => i.title);
+  try { allOutreach().forEach(o => known.push(o.name)); } catch (e) {}
+  const skip = '\nSkip these, already on our lists: ' + (known.slice(0, 300).join('; ') || 'none') + '.';
+  const leads = (sec, tw, lab, prompt) => { search = true; out = 'leads'; meta.sector = sec; meta.town = tw; label = lab; user = prompt + ' ' + AI_LRULES + skip + AI_LEADJSON(sec); };
+  const research = (tag, lab, prompt, web) => { search = !!web; out = 'research'; meta.tag = tag; label = lab; user = prompt; };
   if (agent === 'logan') {
-    const sector = cleanText(t.sector, 60) || 'local businesses', town = cleanText(t.town, 40) || 'Reading', n = Math.max(3, Math.min(12, Number(t.count) || 8));
-    const known = items.filter(i => i.kind === 'lead').map(i => i.title);
-    try { allOutreach().forEach(o => known.push(o.name)); } catch (e) {}
-    search = true; label = sector + ', ' + town; meta = { sector: sector, town: town };
-    user = 'Find up to ' + n + ' REAL businesses in the "' + sector + '" sector in or near ' + town + ', Berkshire/UK, that are likely to need same-day van deliveries (to customers, sites or suppliers). Search the web and use only businesses you can confirm exist. Prefer limited companies (Ltd, LLP, PLC), because UK rules allow marketing emails to them. Email: give a generic company address (info@, sales@, office@...) ONLY if it appears in a source; never guess or build one, leave "" otherwise. Phone the same way.\nSkip these, already on our lists: ' + (known.slice(0, 300).join('; ') || 'none') +
-      '\nReply with ONLY a JSON array: [{"name":"","email":"","phone":"","town":"","sector":"' + sector + '","website":"https://...","ltd":true,"why":"one sentence in Polish: why they would use a same-day courier","source":"https://... where you found the details"}]';
+    const place = cleanText(t.place, 80), comp = cleanText(t.comp, 120), dest = cleanText(t.dest, 60), load = cleanText(t.load, 120);
+    if (!mode || mode === 'sector') leads(sector, town, sector + ', ' + town, 'Find up to ' + n + ' REAL businesses in the "' + sector + '" sector in or near ' + town + ', Berkshire/UK, that are likely to need same-day van deliveries (to customers, sites or suppliers). In "why" (Polish) say why they would use a same-day courier.');
+    else if (mode === 'park') { const e = need(place, 'Wpisz park biznesowy albo strefę.'); if (e) return e; leads('business park: ' + place, place, place, 'List up to ' + n + ' REAL businesses with offices, units or warehouses at ' + place + ' (Berkshire/UK) that are likely to need same-day van deliveries. In "why" (Polish) say why.'); }
+    else if (mode === 'new') leads(sector, town, 'nowe firmy, ' + town, 'Find up to ' + n + ' businesses ("' + sector + '" or any that ship goods) that OPENED or moved into ' + town + ' and nearby (Berkshire) in roughly the 6 months before ' + today + ': new warehouses, units, showrooms, shops, workshops. In "why" (Polish) say when and what opened.');
+    else if (mode === 'backload') { const e = need(dest, 'Wpisz, dokąd jedziesz.'); if (e) return e; leads('return load: ' + dest, dest, 'ładunki powrotne z ' + dest, 'Find up to ' + n + ' REAL businesses in or near ' + dest + ' that regularly send goods, parts or materials towards Berkshire, the Thames Valley or West London, or could use a same-day van returning towards Reading. In "why" (Polish) say what they might send our way.'); }
+    else if (mode === 'brokers') leads('courier broker / subcontracting', town, 'brokerzy', 'Find up to ' + n + ' courier brokers, logistics companies and larger courier firms (near ' + town + ', along the M4 corridor, or UK-wide) that use self-employed owner drivers or subcontract same-day van work. In "why" (Polish) say how they work with subcontractors and how to join.');
+    else if (mode === 'companies') {
+      const L = items.filter(i => i.kind === 'lead' && !i.data.ch).slice(0, 10);
+      if (!L.length) return { ok: false, message: 'Brak firm do sprawdzenia: wszystkie są już sprawdzone albo lista jest pusta.' };
+      search = true; out = 'ch'; label = 'Companies House: ' + L.length + ' firm'; meta.ids = L.map(i => i.id);
+      user = 'Check these UK companies on Companies House (find-and-update.company-information.service.gov.uk): ' + L.map(i => i.title).join('; ') + '. For each: status (active, dissolved, in liquidation or not found), whether it is a limited company, company number, incorporation date, and one current director\'s name only if Companies House shows it. Do not guess.\nReply with ONLY a JSON array: [{"name":"as given","status":"","ltd":true,"number":"","since":"","director":""}]';
+    }
+    else if (mode === 'profile') { const e = need(comp, 'Wpisz nazwę firmy.'); if (e) return e; research('Profil firmy', comp, 'Research the company "' + comp + '" (we are near Reading, Berkshire). Find: what they do, where they are, what they probably send or receive and how often, who decides about deliveries (job titles; a person\'s name only if publicly listed on their own website or company page), best public contact (generic email, phone), and one idea for how we could help them. Do not guess facts.' + AI_RESJSON, 1); }
+    else if (mode === 'tenders') research('Przetarg', 'przetargi', 'Search Contracts Finder (contractsfinder.service.gov.uk) and Find a Tender for opportunities OPEN as of ' + today + ' for courier, same-day delivery, van transport or logistics services that a small van courier near ' + town + ', Berkshire could bid for (councils, NHS, schools, universities, labs). Only real, currently open notices you found. In "body" (Polish): buyer, what they need, value if given, deadline, and whether it suits a one-van business; "url": the notice.' + AI_RESJSON, 1);
+    else if (mode === 'prices') { const e = need(dest, 'Wpisz, dokąd jedzie dostawa.'); if (e) return e; research('Ceny na rynku', town + ' → ' + dest, 'Research typical UK prices for a same-day dedicated van courier from ' + town + ' to ' + dest + ' for: ' + (load || 'a small van load') + '. Use published prices, online quote examples or rate guides. Give a realistic range in GBP, what changes the price (van size, waiting, out of hours, congestion or ULEZ charges), and a suggested range for a small local firm that wants to win work without underpricing. Internal research only.' + AI_RESJSON, 1); }
+    else if (mode === 'grants') research('Dotacje i wsparcie', 'dotacje', 'Find grants, funding and free support available as of ' + today + ' to a small van courier business (limited company, 2 directors) in ' + town + ', Berkshire: growth hub programmes, council business support, electric van and chargepoint grants, free training, start-up loans. Only real schemes that are currently open. In "body" (Polish): what it is, who qualifies, how much, deadline, how to apply.' + AI_RESJSON, 1);
+    else if (mode === 'events') research('Wydarzenie', 'spotkania', 'Find business networking events, chamber of commerce meetings, business breakfasts and trade shows in or near ' + town + ', Berkshire, in the 8 weeks after ' + today + ', where we could meet local business owners. Only real events with a date. In "body" (Polish): date, time, place, price if given, who goes there.' + AI_RESJSON, 1);
+    else if (mode === 'seo') research('Widoczność w Google', 'katalogi i słowa', 'For a same-day courier in ' + town + ', Berkshire: 1) list 10-15 free or important UK business directories and local listing sites where we should add the business, with URLs; 2) list 15 search phrases local customers are likely to use (e.g. "same day courier ' + town + '") and which page of our website should target each. Base it on what you find. One item, "body" in Polish with two sections.' + AI_RESJSON, 1);
+    else return { ok: false, message: 'Nieznane zadanie.' };
   } else if (agent === 'oliwia') {
-    const mode = ['tpl', 'one', 'follow'].indexOf(t.mode) >= 0 ? t.mode : 'tpl', sector = cleanText(t.sector, 60) || 'local businesses';
+    out = 'emails';
+    const rules = 'Write in natural British English, warm and professional, no exaggeration, no invented numbers, clients or testimonials. Do not mention other courier companies. Do not add a signature or footer (our system adds them); end with "Kind regards,". Make it clear they can simply reply or call 07749 818335.';
+    const plain = 'Write in natural British English, no invented facts, numbers, clients or testimonials. Do not mention other courier companies.';
+    const J1 = '\nReply with ONLY JSON: {"subject":"","body":"","note":"one short Polish sentence for the owner: what this is and what to do next"}';
+    const T = {
+      tpl: ['Szablon', 'Write ONE first-contact email template (under 170 words) for businesses in the "' + sector + '" sector, focused on what they typically need moved and why same-day matters to them. Use {company} for the company name and {me} for the sender\'s first name (e.g. "My name is {me}, one of the directors of PRJ Logistics").'],
+      follow: ['Follow-up', 'Write ONE short polite follow-up email (under 90 words) for businesses in the "' + sector + '" sector who got our first email a week ago and did not reply; refer back to it. Use {company} and {me}.'],
+      reply: ['Odpowiedź', 'A business replied to our outreach email' + (name ? ' (' + name + ')' : '') + '. Their message:\n"""' + text + '"""\nWrite our reply: answer what they asked; if they want a price, ask for collection and delivery postcodes, size and weight, and timing (never guess a price); if they are not interested, thank them politely and confirm we will not email again. In "note" (Polish) say whether they are interested, asking a question or not interested, and what to do next.', 1],
+      quote: ['Po wycenie', 'We sent a price quote and got no answer. Details: ' + text + (name ? '. Customer: ' + name : '') + '. Write a short friendly follow-up (under 90 words) that checks they received it, offers to adjust the date or details, and makes booking easy. No pressure, no fake urgency.', 1],
+      partner: ['Podwykonawstwo', 'Write an email to ' + (name || 'a courier broker or larger courier company') + ' offering PRJ Logistics as a reliable subcontractor for same-day van work: based in Reading/Wokingham, available for UK-wide same-day jobs, pallets up to 1,100 kg, goods in transit and public liability insurance, photo and signed proof of delivery, quick replies. Ask how to get on their list of subcontractors. Use {me} for the sender\'s first name.'],
+      linkedin: ['LinkedIn', 'Write a LinkedIn connection note (max 280 characters) and a follow-up message (under 110 words) for owners or logistics managers in the "' + sector + '" sector' + (name ? ' (' + name + ')' : '') + '. Friendly, not salesy, local Berkshire angle. Put the connection note in "subject" and the follow-up in "body". Use {name} for their first name.', 0, 1],
+      thanks: ['Podziękowanie', 'Write a thank-you email to ' + (name || 'a customer') + ' after their first delivery with us. Thank them, ask if everything went well, kindly ask for a Google review using the placeholder {review_link}, and mention agreed rates for regular work. Under 120 words.'],
+      winback: ['Powrót klienta', 'Write a friendly email to ' + (name || 'a past business customer') + ' (' + sector + ') who has not booked with us for a while. Say we would be glad to help again, remind them briefly what we do (same-day, UK-wide, one van one load, photo proof) and invite them to reply or call. No discounts or prices. Under 120 words.'],
+      xmas: ['Święta', 'Write a warm Christmas and New Year email to our business customers' + (name ? ' (to ' + name + ')' : '') + ', thanking them for working with us this year.' + (text ? ' Include our holiday hours, translated into English: ' + text + '.' : ' Do not state any holiday hours.') + ' Under 130 words. Use {company} for the company name.'],
+      review: ['Opinia Google', 'Write our public reply to this Google review' + (name ? ' from ' + name : '') + ':\n"""' + text + '"""\nThank them by first name if given. Positive: short and warm (under 60 words). Negative: calm, no excuses or arguing, sorry for their experience, invite them to contact us at contact@prjlogistics.co.uk or 07749 818335 to put it right (under 90 words). Never reveal job details or personal data. Put "Reply to review" in "subject".', 1, 1],
+      issue: ['Trudna sytuacja', 'Write a message to ' + (name || 'the customer') + ' about this situation: ' + text + '. Be honest, calm and specific; say what we are doing and when they will hear from us next; apologise once without over-apologising; blame no one. Under 120 words.', 1],
+      quotewrite: ['Wycena', 'Write a professional price quote email to ' + (name || 'the customer') + ' for this job: ' + text + '. Show the price exactly as given (we are not VAT registered, so no VAT is added), what is included (dedicated van, direct, photo at collection, signed proof of delivery, insurance), what could change it (waiting over 30 minutes, extra stops, changes to the load), and how to book. If no price is given, do not invent one: ask for the missing details instead.', 1],
+      contract: ['Stała współpraca', 'Write a proposal email to ' + (name || 'a business customer') + ' for regular work with us' + (text ? ' (' + text + ')' : '') + ': agreed rates per route or per hour, one monthly invoice, priority booking, one contact person, photo and signed proof of delivery. Do not state actual prices; offer to send a rate card after a short call. Under 170 words. Use {me} for the sender\'s first name.'],
+      payment: ['Płatność', 'Write 3 payment reminder emails to ' + (name || 'the customer') + ' for this unpaid invoice: ' + text + '. 1) friendly reminder, 2) firm reminder a week later, 3) final notice a week after that, saying that under the Late Payment of Commercial Debts (Interest) Act 1998 we may add statutory interest and compensation if it stays unpaid. Polite and clear, no other threats. Each under 120 words.', 1, 0, '\nReply with ONLY a JSON array of 3 objects: [{"subject":"","body":"","note":"Polish: when to send this one"}]'],
+      welcome: ['Nowy klient', 'Write a welcome email to ' + (name || 'a new business customer') + ': how to book with us (email, phone or website), what we need for a booking (collection and delivery addresses with postcodes, size and weight, ready time and deadline, a contact on site), what they get (photo at collection, signed proof of delivery, one invoice), and who to call. Under 170 words.'],
+      official: ['Pismo urzędowe', 'The owner received this official letter' + (name ? ' from ' + name : '') + ':\n"""' + text + '"""\nExplain it in plain Polish in "note" (what it is about, any deadline or amount, what to do; if it is about tax, say to check with an accountant). If a reply is needed, write it in clear, polite English in "body". Never invent reference numbers or facts; use placeholders like [reference].', 1, 1, '\nReply with ONLY JSON: {"subject":"","body":"the English reply, or empty if no reply is needed","note":"Polish explanation"}']
+    };
     if (mode === 'one') {
       const ids = (Array.isArray(t.ids) ? t.ids : []).map(String), L = items.filter(i => i.kind === 'lead' && i.status === 'ok' && ids.indexOf(i.id) >= 0).slice(0, 8);
       if (!L.length) return { ok: false, message: 'Zaznacz firmy, do których Oliwia ma napisać.' };
-      label = 'maile do ' + L.length + ' firm'; meta = { mode: mode };
-      user = 'Write one first-contact email for EACH company below, tailored to what that kind of business sends. Use {me} where the sender\'s first name goes. ' + rules + (extra ? '\nAlso: ' + extra : '') +
-        '\nCompanies:\n' + L.map(i => '- ' + i.title + ' (' + (i.data.sector || '') + ', ' + (i.data.town || '') + '): ' + (i.data.why || '')).join('\n') +
-        '\nReply with ONLY a JSON array: [{"company":"","subject":"","body":""}]';
+      label = 'maile do ' + L.length + ' firm'; meta.tag = 'Mail do firmy';
+      user = 'Write one first-contact email (under 170 words) for EACH company below, tailored to what that kind of business sends. Use {me} where the sender\'s first name goes. ' + rules + (extra ? '\nAlso: ' + extra : '') +
+        '\nCompanies:\n' + L.map(i => '- ' + i.title + ' (' + (i.data.sector || '') + ', ' + (i.data.town || '') + '): ' + (i.data.why || '')).join('\n') + '\nReply with ONLY a JSON array: [{"company":"","subject":"","body":"","note":""}]';
     } else {
-      const fu = mode === 'follow'; label = (fu ? 'follow-up: ' : 'szablon: ') + sector; meta = { mode: mode, sector: sector };
-      user = 'Write ONE ' + (fu ? 'short polite follow-up email (second contact, about a week after a first email with no reply, under 90 words, refer back to the earlier email)' : 'first-contact email template') + ' for businesses in the "' + sector + '" sector, focused on what they typically need moved and why same-day matters to them. Use {company} for the company name and {me} for the sender\'s first name (e.g. "My name is {me}, one of the directors of PRJ Logistics"). ' + rules + (extra ? '\nAlso: ' + extra : '') +
-        '\nReply with ONLY JSON: {"subject":"","body":""}';
+      const x = T[mode || 'tpl']; if (!x) return { ok: false, message: 'Nieznane zadanie.' };
+      if (x[2] && !text) return { ok: false, message: 'Oliwia potrzebuje tekstu: wklej albo opisz.' };
+      label = x[0] + (name ? ': ' + name : mode === 'tpl' || mode === 'follow' ? ': ' + sector : ''); meta.tag = x[0] + (name ? ' · ' + name : (mode === 'tpl' || mode === 'follow') ? ' · ' + sector : '');
+      user = x[1] + '\n' + (x[3] ? plain : rules) + (extra ? '\nAlso: ' + extra : '') + (x[4] || J1);
     }
-  } else {
-    const what = { ig: 'one Instagram post (caption + 5-10 hashtags + a description of the image to make)', fb: 'one Facebook page post (caption + image idea)', gbp: 'one Google Business Profile update (under 1,200 characters, with a call to action)', reel: 'one Instagram/Facebook Reels idea: hook for the first 2 seconds, 4-6 shots, on-screen text, caption', week: 'a 5-post plan for the coming week across Instagram, Facebook and Google Business, each with day, platform, idea and full caption' };
-    const kind = what[t.kind] ? t.kind : 'ig', topic = cleanText(t.topic, 150);
-    label = { ig: 'post Instagram', fb: 'post Facebook', gbp: 'wpis Google', reel: 'pomysł na Reels', week: 'plan tygodnia' }[kind] + (topic ? ': ' + topic : ''); meta = { kind: kind };
-    user = 'Prepare ' + what[kind] + (topic ? ' about: ' + topic : '') + '. Today is ' + Utilities.formatDate(new Date(), 'Europe/London', 'EEEE d MMMM yyyy') + '; use the season if it fits. Audience: mainly local businesses, also private customers. Posts in English, short, confident, local (Reading, Wokingham, Berkshire). Never name other companies or brands, never invent statistics, prices, reviews or customers, never use customer names or addresses. Explain the idea to the owner in Polish in "note".' +
-      '\nReply with ONLY a JSON array of posts: [{"platform":"Instagram","day":"","title":"short Polish title","text":"the full post text ready to paste","visual":"Polish description of the photo/graphic or shots","note":"Polish: why this works"}]';
+  } else if (agent === 'nikodem') {
+    const topic = cleanText(t.topic, 150);
+    if (mode === 'stats') {
+      if (!text) return { ok: false, message: 'Nikodem: wklej statystyki.' };
+      research('Analiza wyników', 'analiza wyników', 'The owner pasted these social media or Google statistics:\n"""' + text + '"""\nAnalyse them in Polish: what works, what does not, and 3-5 concrete steps for the coming month. Do not invent numbers that are not in the data.' + AI_ONEJSON, 0);
+    } else {
+      if (mode === 'dotw' && !text) return { ok: false, message: 'Nikodem: opisz zlecenie.' };
+      const what = { ig: 'one Instagram post (caption + 5-10 hashtags)', fb: 'one Facebook page post', gbp: 'one Google Business Profile update (under 1,200 characters, with a call to action)', reel: 'one Instagram/Facebook Reels idea: hook for the first 2 seconds, 4-6 shots, on-screen text, caption', week: 'a 5-post plan for the coming week across Instagram, Facebook and Google Business, each with day, platform, idea and full caption',
+        dotw: 'one "Delivery of the week" post for Instagram and Facebook based on this real job (never mention customer names, addresses or label details): ' + text,
+        web: 'one website page for prjlogistics.co.uk to rank in Google for a local search such as "same day courier Reading" or a route such as "same-day courier Reading to London" (600-900 words, headings marked with "## ", and at the top a meta title under 60 characters and a meta description under 155 characters); use "Website" as the platform',
+        ads: 'ad copy for Google Ads (5 headlines of max 30 characters, 3 descriptions of max 90 characters, 10 keywords) and one Facebook ad (primary text and headline); in "note" explain in Polish who and which areas to target and a sensible starter daily budget for a small local business; use "Ads" as the platform',
+        flyer: 'the copy for an A5 leaflet to leave at business parks and trade counters (front: headline, 3 benefits, call to action; back: services, how to book, contact) plus the text for a business card; use "Leaflet" as the platform' };
+      const k = what[mode] ? mode : 'ig'; out = 'posts'; meta.kind = k;
+      label = { ig: 'post Instagram', fb: 'post Facebook', gbp: 'wpis Google', reel: 'pomysł na Reels', week: 'plan tygodnia', dotw: 'dostawa tygodnia', web: 'tekst na stronę', ads: 'reklamy', flyer: 'ulotka' }[k] + (topic ? ': ' + topic : '');
+      user = 'Prepare ' + what[k] + (topic ? ' about: ' + topic : '') + '. Today is ' + today + '; use the season if it fits. Audience: mainly local businesses, also private customers. Posts in English, short, confident, local (Reading, Wokingham, Berkshire). Never name other companies or brands, never invent statistics, prices, reviews or customers, never use customer names or addresses. For each post also write the text for its graphic on our branded navy and green template; every text in "graphic" MUST be in English. Explain the idea to the owner in Polish in "note".' +
+        '\nReply with ONLY a JSON array of posts: [{"platform":"Instagram","day":"","title":"short Polish title","text":"the full post text ready to paste","visual":"Polish description of the photo or graphic","note":"Polish: why this works","graphic":{"headline":"max 6 words","sub":"max 14 words","badge":"1-2 words","template":"bold or split or list","icon":"van or clock or box or pallet or doc or pin or check or tree","bullets":["up to 3 short points"]}}]';
+    }
+  } else {   // Maks
+    const sit = String(t.sit || '').replace(/\r/g, '').slice(0, 2000).trim();
+    if (sit) props().setProperty('ai_situation', sit);
+    const where = sit || props().getProperty('ai_situation') || '';
+    const head = 'Today is ' + today + '. The owners are Patryk and Paweł (two directors who also drive). Where we are now, in the owner\'s words: ' + (where || '(not given: say at the end which facts you need)') + '\n\nOur real business data from the office panel:\n' + aiSnapshot() + '\n\nWhat our AI office has done so far: ' + aiOfficeStats(items) + '\n\n';
+    const honest = ' Be honest and practical; only use numbers from the data above or that you found (say which are estimates); never invent customers or results.';
+    if (mode === 'clients' || !mode) research('Analiza klientów', 'analiza klientów', head + 'Analyse our customers and jobs in Polish: top customers by jobs and by money, how often each orders, customers who ordered before but stopped (list them as candidates for a win-back email), which sectors, towns and routes bring the most, average job value, busiest days, unpaid invoices, how the months compare, and 5 concrete actions.' + honest + AI_ONEJSON, 0);
+    else if (mode === 'ideas') research('Pomysł na rozwój', 'pomysły', head + 'Give 8 practical ideas to grow PRJ from where we are now, ordered by best return for the least money and risk. For each: what it is, why it fits us (refer to our data), rough cost, time to first result, and the first 3 steps for this week. Mix: more business customers, better prices and margins, repeat and contract work, partnerships, new services (regular routes, pallets, out of hours, return loads), and saving time. Use current UK market information where it helps.' + honest + '\nReply with ONLY a JSON array: [{"title":"short Polish name of the idea","body":"Polish details"}]', 1);
+    else if (mode === 'plan') research('Plan na 90 dni', 'plan na 90 dni', head + 'Write a 90-day growth plan in Polish: 3 main goals with measurable targets based on our numbers, then month by month and week by week what to do, who does it (Patryk or Paweł), what it costs, and how we will know it works. Realistic for two people who also drive.' + honest + AI_ONEJSON, 0);
+    else if (mode === 'judge') { const idea = cleanText(t.idea, 600); if (!idea) return { ok: false, message: 'Maks: wpisz swój pomysł.' };
+      research('Ocena pomysłu', 'ocena pomysłu', head + 'The owner\'s idea: "' + idea + '". Assess it in Polish against our data: pros, cons, risks, rough costs and payback, what to check cheaply first, a simpler alternative if there is one, and a clear verdict (go, test first, or not now) with the reason. Use current UK information where it helps.' + honest + AI_ONEJSON, 1); }
+    else if (mode === 'goals') research('Cele tygodnia', 'cele tygodnia', head + 'Set this week\'s goals in Polish: 3-5 for Patryk and 3-5 for Paweł, each measurable (a number and a day), split fairly, all linked to growing the business. Add one shared goal and a 5-minute Friday check-in list.' + honest + AI_ONEJSON, 0);
+    else if (mode === 'office') research('Ocena pracy biura', 'ocena biura', head + 'Look at what our AI office has done so far. In Polish: which sectors and tasks look most promising given our real customers, what is stuck, what to do more and less of, and the next 5 tasks to give Logan, Oliwia and Nikodem.' + honest + AI_ONEJSON, 0);
+    else return { ok: false, message: 'Nieznane zadanie.' };
   }
   props().setProperty(aiToday(), String(used + 1));
-  const role = { logan: 'You are Logan, lead researcher', oliwia: 'You are Oliwia, who writes first-contact emails', nikodem: 'You are Nikodem, marketing' }[agent];
-  return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, search: search, system: role + ' for this courier company:\n' + AI_FACTS + '\nAnswer with the JSON asked for and nothing else.', user: user };
+  const role = { logan: 'You are Logan, lead researcher', oliwia: 'You are Oliwia, who writes emails and messages', nikodem: 'You are Nikodem, marketing', maks: 'You are Maks, business analyst and growth adviser' }[agent];
+  return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, out: out, search: search, system: role + ' for this courier company:\n' + AI_FACTS + '\nAnswer with the JSON asked for and nothing else.', user: user };
 }
 /* the call to Claude (outside the request queue); web search for Logan */
 async function aiCall(env, p) {
-  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 6000, system: p.system, messages: [{ role: 'user', content: p.user }] };
+  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 8000, system: p.system, messages: [{ role: 'user', content: p.user }] };
   if (p.search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6, user_location: { type: 'approximate', city: 'Reading', region: 'England', country: 'GB', timezone: 'Europe/London' } }];
   let text = '';
   for (let round = 0; round < 3; round++) {
@@ -5187,25 +5307,44 @@ async function aiCall(env, p) {
 /* second turn: save the drafts as "waiting for you" */
 function aiStore(p, res) {
   if (!res.ok) { aiLog(p.agent, 'Błąd: ' + res.message, p.by); return { ok: false, message: res.message }; }
-  const sh = aiSheet(), items = aiItems(), list = Array.isArray(res.out) ? res.out : [res.out], now = new Date();
-  const add = (kind, title, data) => { sh.appendRow([Utilities.getUuid().replace(/-/g, '').slice(0, 12), p.agent, kind, 'wait', safeCell(String(title || '').slice(0, 150)), JSON.stringify(data), now, now, p.by]); n++; };
+  const sh = aiSheet(), items = aiItems(), list = (Array.isArray(res.out) ? res.out : [res.out]).filter(o => o && typeof o === 'object'), now = new Date();
   let n = 0;
-  if (p.agent === 'logan') {
+  const add = (kind, title, data) => { sh.appendRow([Utilities.getUuid().replace(/-/g, '').slice(0, 12), p.agent, kind, 'wait', safeCell(String(title || '').slice(0, 300)), JSON.stringify(data), now, now, p.by]); n++; };
+  const url = u => /^https:\/\/[^\s"<>]+$/.test(String(u || '')) ? String(u).slice(0, 300) : '';
+  if (p.out === 'leads') {
     const seen = items.filter(i => i.kind === 'lead').map(i => aiNorm(i.title));
     try { allOutreach().forEach(o => seen.push(aiNorm(o.name))); } catch (e) {}
     list.forEach(o => {
-      if (!o || !o.name) return; const k = aiNorm(o.name); if (!k || seen.indexOf(k) >= 0) return; seen.push(k);
-      const url = u => /^https:\/\/[^\s"<>]+$/.test(String(u || '')) ? String(u).slice(0, 300) : '';
+      if (!o.name) return; const k = aiNorm(o.name); if (!k || seen.indexOf(k) >= 0) return; seen.push(k);
       add('lead', o.name, { email: validEmail(String(o.email || '')) ? String(o.email).slice(0, 160) : '', phone: cleanText(o.phone, 40), town: cleanText(o.town, 40) || p.meta.town, sector: cleanText(o.sector, 60) || p.meta.sector,
         website: url(o.website), source: url(o.source), ltd: !!o.ltd || /\b(ltd|limited|llp|plc)\b/i.test(String(o.name)), why: cleanText(o.why, 300) });
     });
-    aiLog('logan', 'Znalazł ' + n + ' firm: ' + p.label, p.by);
-  } else if (p.agent === 'oliwia') {
-    list.forEach(o => { if (o && o.body) add('email', cleanText(o.subject, 150), { company: cleanText(o.company, 120) || (p.meta.mode === 'follow' ? 'Follow-up · ' : 'Szablon · ') + (p.meta.sector || ''), body: String(o.body).replace(/\r/g, '').slice(0, 5000), mode: p.meta.mode }); });
-    aiLog('oliwia', 'Napisała ' + n + ' ' + (n === 1 ? 'mail' : 'maile') + ' (' + p.label + ')', p.by);
-  } else {
-    list.forEach(o => { if (o && o.text) add('post', cleanText(o.title || o.platform, 120) || 'Post', { platform: cleanText(o.platform, 40), day: cleanText(o.day, 40), body: String(o.text).slice(0, 5000), visual: cleanText(o.visual, 600), note: cleanText(o.note, 600) }); });
+    aiLog(p.agent, 'Znalazł ' + n + ' firm: ' + p.label, p.by);
+  } else if (p.out === 'ch') {
+    const rows = sh.getDataRange().getValues();
+    list.forEach(o => {
+      if (!o.name) return;
+      for (let i = 1; i < rows.length; i++) {
+        const it = aiRow(rows[i]); if (it.kind !== 'lead' || (p.meta.ids || []).indexOf(it.id) < 0 || aiNorm(it.title) !== aiNorm(o.name)) continue;
+        it.data.ch = [o.status, o.number ? 'nr ' + o.number : '', o.since ? 'od ' + o.since : '', o.director ? 'dyrektor: ' + o.director : ''].filter(Boolean).map(x => cleanText(x, 60)).join(' · ') || 'nie znaleziono';
+        if (typeof o.ltd === 'boolean') it.data.ltd = o.ltd;
+        sh.getRange(i + 1, 6).setValue(JSON.stringify(it.data)); sh.getRange(i + 1, 8).setValue(now); n++; break;
+      }
+    });
+    aiLog('logan', 'Companies House: sprawdzono ' + n, p.by);
+  } else if (p.out === 'emails') {
+    let review = ''; try { review = props().getProperty('google_review_url') || ''; } catch (e) {}
+    list.forEach(o => { if (!o.body && !o.note) return;
+      let body = String(o.body || '').replace(/\r/g, '').slice(0, 6000); if (review) body = body.split('{review_link}').join(review);
+      add('email', cleanText(o.subject, 300) || p.meta.tag || 'Mail', { company: cleanText(o.company, 120) || p.meta.tag || '', body: body, note: cleanText(o.note, 1500), mode: p.meta.mode }); });
+    aiLog('oliwia', 'Napisała ' + n + ' (' + p.label + ')', p.by);
+  } else if (p.out === 'posts') {
+    const g = o => { const x = o.graphic && typeof o.graphic === 'object' ? o.graphic : null; return x ? { headline: cleanText(x.headline, 80), sub: cleanText(x.sub, 140), badge: cleanText(x.badge, 24), template: cleanText(x.template, 10), icon: cleanText(x.icon, 10), bullets: (Array.isArray(x.bullets) ? x.bullets : []).slice(0, 3).map(b => cleanText(b, 40)) } : null; };
+    list.forEach(o => { if (o.text) add('post', cleanText(o.title || o.platform, 120) || 'Post', { platform: cleanText(o.platform, 40), day: cleanText(o.day, 40), body: String(o.text).slice(0, 8000), visual: cleanText(o.visual, 600), note: cleanText(o.note, 1500), graphic: g(o) }); });
     aiLog('nikodem', 'Przygotował ' + n + ' (' + p.label + ')', p.by);
+  } else {
+    list.forEach(o => { if (o.body) add('research', cleanText(o.title, 200) || p.meta.tag, { tag: p.meta.tag, body: String(o.body).slice(0, 12000), url: url(o.url), source: url(o.source) }); });
+    aiLog(p.agent, p.meta.tag + ': ' + n, p.by);
   }
   const st = aiState(); st.added = n; return st;
 }
