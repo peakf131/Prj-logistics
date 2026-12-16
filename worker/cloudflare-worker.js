@@ -5191,7 +5191,7 @@ function aiOfficeStats(items) {
 const AI_LEADJSON = sec => '\nReply with ONLY a JSON array: [{"name":"","email":"","phone":"","town":"","sector":"' + sec + '","website":"https://...","ltd":true,"why":"one sentence in Polish","source":"https://... where you found the details"}]';
 const AI_LRULES = 'Use only businesses you can confirm exist from search results. Prefer limited companies (Ltd, LLP, PLC), because UK rules allow marketing emails to them. Email: give a generic company address (info@, sales@, office@...) ONLY if it appears in a source; never guess or build one, leave "" otherwise. Phone the same way.';
 const AI_RESJSON = '\nReply with ONLY a JSON array: [{"title":"","body":"Polish","url":"https://...","source":""}]';
-const AI_ONEJSON = '\nReply with ONLY JSON: {"title":"short Polish title","body":"Polish, short sections with lists, plain language"}';
+const AI_ONEJSON = '\n\nReply in plain text, not JSON and not in a code block: the first line is a short Polish title starting with "TITLE: ", then a blank line, then the whole report in Polish, plain language, with headings starting with "## " and lists starting with "- ".';
 /* first turn: check who is asking, the limit, and build the task */
 function aiPrepare(d) {
   const auth = checkAdmin(d);
@@ -5304,17 +5304,36 @@ function aiPrepare(d) {
   }
   props().setProperty(aiToday(), String(used + 1));
   const role = { logan: 'You are Logan, lead researcher', oliwia: 'You are Oliwia, who writes emails and messages', nikodem: 'You are Nikodem, marketing', maks: 'You are Maks, business analyst and growth adviser' }[agent];
-  return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, out: out, search: search, system: role + ' for this courier company:\n' + AI_FACTS + '\nAnswer with the JSON asked for and nothing else.', user: user };
+  const format = user.indexOf(AI_ONEJSON) >= 0 ? 'text' : 'json';
+  return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, out: out, format: format, search: search, system: role + ' for this courier company:\n' + AI_FACTS + (format === 'text' ? '\nAnswer in the plain-text format asked for.' : '\nAnswer with the JSON asked for and nothing else.'), user: user };
 }
-/* the call to Claude (outside the request queue); web search for Logan */
+/* JSON out of a model's reply: the whole reply, a ```json block, or the first balanced [...] / {...} that parses;
+   raw line breaks inside strings are escaped first (a common reason a long answer does not parse) */
+function aiJson(text) {
+  const fix = s => { let o = '', inS = false, esc = false; for (const ch of s) { if (inS) { if (esc) { esc = false; o += ch; continue; } if (ch === '\\') { esc = true; o += ch; continue; } if (ch === '"') inS = false; else if (ch === '\n') { o += '\\n'; continue; } else if (ch === '\r') continue; else if (ch === '\t') { o += '\\t'; continue; } } else if (ch === '"') inS = true; o += ch; } return o; };
+  const tryP = s => { try { return JSON.parse(s); } catch (e) { try { return JSON.parse(fix(s)); } catch (e2) { return undefined; } } };
+  let v = tryP(text.trim()); if (v !== undefined) return v;
+  const f = /```(?:json)?\s*([\s\S]*?)```/.exec(text); if (f) { v = tryP(f[1].trim()); if (v !== undefined) return v; }
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]; if (c !== '[' && c !== '{') continue;
+    let depth = 0, inS = false, esc = false;
+    for (let k = i; k < text.length; k++) {
+      const ch = text[k];
+      if (inS) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inS = false; continue; }
+      if (ch === '"') inS = true; else if (ch === '[' || ch === '{') depth++; else if (ch === ']' || ch === '}') { depth--; if (depth === 0) { v = tryP(text.slice(i, k + 1)); if (v && typeof v === 'object' && (!Array.isArray(v) || v.some(x => x && typeof x === 'object'))) return v; break; } }
+    }
+  }
+  return undefined;
+}
+/* the call to Claude (outside the request queue); web search when the task needs it */
 async function aiCall(env, p) {
-  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 8000, system: p.system, messages: [{ role: 'user', content: p.user }] };
+  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 16000, system: p.system, messages: [{ role: 'user', content: p.user }] };
   if (p.search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6, user_location: { type: 'approximate', city: 'Reading', region: 'England', country: 'GB', timezone: 'Europe/London' } }];
-  let text = '';
+  let text = '', stop = '';
   for (let round = 0; round < 3; round++) {
     let r;
     try {
-      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(150000) });
+      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(240000) });
     } catch (e) { return { ok: false, message: 'Claude nie odpowiedział na czas. Spróbuj jeszcze raz.' }; }
     const j = await r.json().catch(() => null);
     if (!r.ok || !j) {
@@ -5323,12 +5342,22 @@ async function aiCall(env, p) {
       return { ok: false, message: r.status === 401 ? 'Klucz ANTHROPIC_API_KEY jest nieprawidłowy.' : r.status === 429 || r.status === 529 ? 'Claude jest teraz zajęty. Spróbuj za chwilę.' : 'Błąd Claude: ' + String(why).slice(0, 160) };
     }
     text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-    if (j.stop_reason !== 'pause_turn') break;
+    stop = j.stop_reason;
+    if (stop !== 'pause_turn') break;
     body.messages = [{ role: 'user', content: p.user }, { role: 'assistant', content: j.content }];
   }
-  const a = text.search(/[\[{]/), b = Math.max(text.lastIndexOf(']'), text.lastIndexOf('}'));
-  let out = null; try { out = a >= 0 && b > a ? JSON.parse(text.slice(a, b + 1)) : null; } catch (e) {}
-  if (out === null) return { ok: false, message: 'Odpowiedź była nieczytelna. Spróbuj jeszcze raz.' };
+  if (p.format === 'text') {   // long reports come as plain text: "TITLE: ..." then the report
+    const m = /^\s*\**\s*TITLE:\s*\**\s*(.+)$/im.exec(text);
+    let title = m ? m[1].replace(/\*+/g, '').trim() : '', body2 = (m ? text.slice(m.index + m[0].length) : text).replace(/^\s+/, '').replace(/\s+$/, '');
+    if (!body2) { await logDirect(env, 'AI office: empty report (' + stop + ')'); return { ok: false, message: 'Claude nie zwrócił raportu. Spróbuj jeszcze raz.' }; }
+    if (stop === 'max_tokens') body2 += '\n\n(Raport został ucięty, bo był bardzo długi.)';
+    return { ok: true, out: { title: title.slice(0, 200), body: body2 } };
+  }
+  const out = aiJson(text);
+  if (out === undefined) {
+    await logDirect(env, 'AI office: unreadable reply (' + stop + ', ' + text.length + ' chars): ' + text.slice(0, 300).replace(/\s+/g, ' '));
+    return { ok: false, message: stop === 'max_tokens' ? 'Odpowiedź była za długa. Spróbuj o mniej naraz (np. mniej firm).' : 'Odpowiedź była nieczytelna. Spróbuj jeszcze raz.' };
+  }
   return { ok: true, out: out };
 }
 /* second turn: save the drafts as "waiting for you" */
