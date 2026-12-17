@@ -4528,17 +4528,56 @@ function outreachDelete(id) {
   return { ok: false, message: 'Not found.' };
 }
 
+/* ---------- teamwork: several tasks run one after another, and each worker gets what the earlier ones produced
+   (their reports, new companies, drafts) as input. Started from a team recipe or from Wiktoria's plan in the chat.
+   Each step counts as one task; everything still waits for "Tak". ---------- */
+function aiHandoff(fresh) {
+  return fresh.map(i => {
+    const d = i.data || {};
+    if (i.kind === 'report') return '[report] ' + String(d.body || '').split('\n\nCzego szukał')[0].slice(0, 2500);
+    if (i.kind === 'lead') return '- company: ' + i.title + ' (' + [d.sector, d.town, d.email || 'no email', d.why].filter(Boolean).join('; ') + ')';
+    return '- ' + i.kind + ': ' + i.title + '\n' + String(d.body || d.why || '').slice(0, 1500);
+  }).join('\n');
+}
+async function aiTeamRequest(env, ctx, origin, d) {
+  const reply = o => new Response(JSON.stringify(o), { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CORS) });
+  const steps = (Array.isArray(d.steps) ? d.steps : []).filter(s => s && AI_AGENTS[s.agent] && s.agent !== 'wiktoria').slice(0, 5);
+  const name = cleanText(d.name, 80) || 'plan Wiktorii';
+  if (!steps.length) return reply({ ok: false, message: 'Brak kroków do zrobienia.' });
+  let handoff = '', team = [], done = 0, fail = '';
+  for (let k = 0; k < steps.length; k++) {
+    const st = steps[k], before = await inSheets(env, ctx, origin, () => aiItems().map(i => i.id));
+    const dd = { key: d.key, agent: st.agent, task: Object.assign({}, st.fields || {}, { mode: st.mode, handoff: handoff.slice(-9000), teamIds: team, sit: d.sit || '' }) };
+    if (st.agent === 'maks' && st.mode === 'website') dd._site = await aiFetchSite();
+    const p = await inSheets(env, ctx, origin, () => aiPrepare(dd));
+    if (!p || !p.ok) { fail = (p && p.message) || 'błąd'; break; }
+    p.label = 'Zespół „' + name + '” ' + (k + 1) + '/' + steps.length + ': ' + p.label;
+    const res = await aiCall(env, p);
+    const fresh = await inSheets(env, ctx, origin, () => { aiStore(p, res); return aiItems().filter(i => before.indexOf(i.id) < 0); });
+    if (!res.ok) { fail = res.message; break; }
+    done++;
+    team = team.concat(fresh.filter(i => i.kind === 'lead').map(i => i.id));
+    handoff += '\n\n=== From ' + AI_AGENTS[st.agent] + ' (' + p.label + ') ===\n' + aiHandoff(fresh);
+  }
+  return reply(await inSheets(env, ctx, origin, () => {
+    const au = checkAdmin(d); if (!au.ok) return { ok: false, message: au.message };
+    aiLog('wiktoria', 'Zespół „' + name + '”: ' + done + ' z ' + steps.length + ' kroków' + (fail ? ' (stop: ' + fail + ')' : ', gotowe'), au.name);
+    const s = aiState(); s.team = { done: done, of: steps.length, fail: fail }; if (fail && !done) { s.ok = false; s.message = fail; } return s;
+  }));
+}
+
 /* ---------- chat with the office: talk to any worker; Wiktoria (office manager) plans the work and hands it out.
    Workers only PROPOSE tasks (lines "TASK: agent | mode | field=value; ..."); the owner starts each one with a click.
    Kept in the hidden setting ai_chat (last 150 messages). Its own daily limit: ai_chat_limit, default 60 messages. ---------- */
 const AI_MODEF = {
   logan: { sector: 'sector town count', park: 'place count', new: 'sector town count', profile: 'comp', backload: 'dest count', companies: '', emails: '', brokers: 'town count', tenders: 'town', prices: 'town dest load', grants: 'town', events: 'town', seo: 'town' },
-  oliwia: { tpl: 'sector extra', follow: 'sector extra', reply: 'name text extra', quote: 'name text extra', partner: 'name extra', linkedin: 'sector name extra', thanks: 'name extra', winback: 'sector name extra', xmas: 'name text extra', quotewrite: 'name text extra', contract: 'name text extra', payment: 'name text', welcome: 'name extra', official: 'name text', review: 'name text', issue: 'name text extra' },
+  oliwia: { one: 'extra', tpl: 'sector extra', follow: 'sector extra', reply: 'name text extra', quote: 'name text extra', partner: 'name extra', linkedin: 'sector name extra', thanks: 'name extra', winback: 'sector name extra', xmas: 'name text extra', quotewrite: 'name text extra', contract: 'name text extra', payment: 'name text', welcome: 'name extra', official: 'name text', review: 'name text', issue: 'name text extra' },
   nikodem: { ig: 'topic', fb: 'topic', gbp: 'topic', reel: 'topic', week: 'topic', dotw: 'text', web: 'topic', ads: 'topic', flyer: 'topic', stats: 'text' },
   maks: { clients: '', ideas: '', plan: '', judge: 'idea', goals: '', office: '', website: 'focus' }
 };
 const AI_MODED = {
   sector: 'find businesses in a sector and town', park: 'find businesses at a business park', new: 'find newly opened businesses', profile: 'research one company before contact', backload: 'find businesses at a delivery destination for a return load', emails: 'find email addresses (and phone, website) for 10 companies on the Outreach list that have no email yet, best-fitting first; it reads the list itself and writes what it finds straight into Outreach. No fields needed: run it several times to cover the list', companies: 'check 10 businesses on Companies House (status, Ltd, number, director); it reads the lists itself: first the office\'s own leads, then companies from the Outreach list not checked yet, and writes the result into each company\'s Outreach note. No fields needed: run it several times to cover the whole list', brokers: 'find courier brokers that use subcontractors', tenders: 'find open courier tenders', prices: 'research market prices for a route', grants: 'find grants and support', events: 'find networking events', seo: 'find business directories and search phrases',
+  one: 'a personal first email to each company found by Logan in an earlier step of the same team plan (only inside a team plan, after logan sector, park, new or backload)',
   tpl: 'first-contact email template for a sector', follow: 'follow-up email template for a sector', reply: 'reply to an email from a company (text = their email)', quote: 'follow-up after a price quote (text = quote details)', partner: 'email offering us as a subcontractor to a broker', linkedin: 'LinkedIn messages for a sector', thanks: 'thank-you email asking for a Google review', winback: 'email to win back a past customer', xmas: 'Christmas email (text = holiday hours)', quotewrite: 'price quote email (text = route, load, date, price)', contract: 'offer of regular work', payment: '3 payment reminders (text = invoice no, amount, due date)', welcome: 'welcome email for a new customer', official: 'explain an official letter and reply (text = the letter)', review: 'reply to a Google review (text = the review)', issue: 'message about a problem (text = what happened)',
   ig: 'Instagram post with graphic', fb: 'Facebook post with graphic', gbp: 'Google Business update', reel: 'Reels idea', week: 'plan of 5 posts for the week', dotw: '"delivery of the week" post (text = the job, no customer data)', web: 'website page for Google', ads: 'Google and Facebook ads', flyer: 'leaflet and business card', stats: 'analyse pasted statistics (text = the stats)',
   clients: 'analyse our customers and jobs', ideas: '8 growth ideas', plan: '90-day plan', judge: 'assess an idea (idea = the idea)', goals: 'this week\'s goals for Patryk and Paweł', office: 'review what the AI office has done', website: 'audit the whole website (focus = what to look at)'
@@ -4582,6 +4621,7 @@ function aiChatPrepare(d) {
   const convo = past.map(m => (m.from === 'me' ? (m.by || 'Owner') : name) + ': ' + m.text).join('\n');
   const user = ctx + '\n\nConversation so far:\n' + (convo || '(none)') + '\n' + auth.name + ': ' + text + '\n\n' +
     'Reply as ' + name + ' in Polish, friendly and practical, short (under 150 words) unless asked for more. Never say a task is done or running: the owner starts tasks with a click. You cannot browse the internet in this chat: anything that needs checking or searching is done by a task, so propose the task instead of asking the owner to paste data (for example Companies House checks: logan | companies, which reads the Outreach list by itself). ' +
+    'Your tasks can also run as a TEAM PLAN: in the listed order, each step gets the results of the earlier ones (for example: logan | sector, then logan | companies, then oliwia | one). Put them in a sensible order. ' + 
     'To propose tasks, add at the very end one line per task, exactly in this form:\nTASK: agent | mode | field=value; field=value\nUse at most 5 TASK lines, only these agents, modes and fields (fields in English or Polish, values without ";" or "|"):\n' + aiCatalog(to === 'wiktoria' ? null : to) + '\nDo not mention the TASK lines in your text.';
   return { ok: true, chat: true, to: to, by: auth.name, format: 'chat', maxTokens: 2500, search: false, system: 'You are ' + AI_PEOPLE[to] + ', in the AI office of this courier company:\n' + AI_FACTS, user: user };
 }
@@ -5397,7 +5437,8 @@ function aiPrepare(d) {
       official: ['Pismo urzędowe', 'The owner received this official letter' + (name ? ' from ' + name : '') + ':\n"""' + text + '"""\nExplain it in plain Polish in "note" (what it is about, any deadline or amount, what to do; if it is about tax, say to check with an accountant). If a reply is needed, write it in clear, polite English in "body". Never invent reference numbers or facts; use placeholders like [reference].', 1, 1, '\nReply with ONLY JSON: {"subject":"","body":"the English reply, or empty if no reply is needed","note":"Polish explanation"}']
     };
     if (mode === 'one') {
-      const ids = (Array.isArray(t.ids) ? t.ids : []).map(String), L = items.filter(i => i.kind === 'lead' && i.status === 'ok' && ids.indexOf(i.id) >= 0).slice(0, 8);
+      const team = (Array.isArray(t.teamIds) ? t.teamIds : []).map(String), ids0 = (Array.isArray(t.ids) ? t.ids : []).map(String), ids = ids0.length ? ids0 : team;
+      const L = items.filter(i => i.kind === 'lead' && (i.status === 'ok' || team.indexOf(i.id) >= 0) && ids.indexOf(i.id) >= 0).slice(0, 8);
       if (!L.length) return { ok: false, message: 'Zaznacz firmy, do których Oliwia ma napisać.' };
       label = 'maile do ' + L.length + ' firm'; meta.tag = 'Mail do firmy';
       user = 'Write one first-contact email (under 170 words) for EACH company below, tailored to what that kind of business sends. Use {me} where the sender\'s first name goes. ' + rules + (extra ? '\nAlso: ' + extra : '') +
@@ -5446,6 +5487,8 @@ function aiPrepare(d) {
   }
   props().setProperty(aiToday(), String(used + 1));
   const role = { logan: 'You are Logan, lead researcher', oliwia: 'You are Oliwia, who writes emails and messages', nikodem: 'You are Nikodem, marketing', maks: 'You are Maks, business analyst and growth adviser' }[agent];
+  const handoff = String(t.handoff || '').trim();
+  if (handoff) user = 'This is one step of a team task. Work done by your teammates in the earlier steps (use it as your input; if it lists companies or customers, work on those):\n"""' + handoff.slice(-9000) + '\n"""\n\n' + user;
   const format = user.indexOf(AI_ONEJSON) >= 0 ? 'text' : 'json';
   return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, out: out, format: format, search: search, system: role + ' for this courier company:\n' + AI_FACTS + (format === 'text' ? '\nAnswer in the plain-text format asked for.' : '\nAnswer with the JSON asked for and nothing else.'), user: user };
 }
@@ -5690,7 +5733,8 @@ async function handle(request, env, ctx) {
   if (request.method === 'POST') {
     let d = null; try { d = JSON.parse(text); } catch (e) {}
     if (d && d.action === 'admin_ai_run') return aiRunRequest(env, ctx, url.origin, d);   // AI office: the Claude call runs outside the request queue
-    if (d && d.action === 'admin_ai_chat') return aiChatRequest(env, ctx, url.origin, d);   // chat with the AI office, also outside the queue
+    if (d && d.action === 'admin_ai_chat') return aiChatRequest(env, ctx, url.origin, d);
+    if (d && d.action === 'admin_ai_team') return aiTeamRequest(env, ctx, url.origin, d);   // a team plan: steps one after another   // chat with the AI office, also outside the queue
     if (d && d.action === 'migrate_import') {
       const r = await handleImport(env, d);
       return new Response(JSON.stringify(r), { headers: Object.assign({ 'Content-Type': 'application/json' }, CORS) });
