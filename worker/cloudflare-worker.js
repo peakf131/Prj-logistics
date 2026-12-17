@@ -978,7 +978,7 @@ async function handleAdmin(d, out) {
       if (d.action === 'admin_broker_save') return send(brokerSave(d, auth.name));
       if (d.action === 'admin_partner_pw') return send(partnerSetPassword(d, auth.name));
       if (/^admin_agr_/.test(String(d.action))) return send(agrAdmin(d, auth.name));
-      if (/^admin_ai(_ok|_no|_edit|_outreach)?$/.test(String(d.action))) return send(aiAdmin(d, auth.name));
+      if (/^admin_ai(_ok|_no|_edit|_outreach|_chatclear)?$/.test(String(d.action))) return send(aiAdmin(d, auth.name));
       if (d.action === 'admin_broker_status') return send(brokerStatus(d, auth.name));
       if (d.action === 'admin_broker_delete') return send(brokerDelete(d.id));
       if (d.action === 'admin_broker_pod') return send(await brokerPod(d, auth.name));
@@ -4528,6 +4528,86 @@ function outreachDelete(id) {
   return { ok: false, message: 'Not found.' };
 }
 
+/* ---------- chat with the office: talk to any worker; Wiktoria (office manager) plans the work and hands it out.
+   Workers only PROPOSE tasks (lines "TASK: agent | mode | field=value; ..."); the owner starts each one with a click.
+   Kept in the hidden setting ai_chat (last 150 messages). Its own daily limit: ai_chat_limit, default 60 messages. ---------- */
+const AI_MODEF = {
+  logan: { sector: 'sector town count', park: 'place count', new: 'sector town count', profile: 'comp', backload: 'dest count', companies: '', brokers: 'town count', tenders: 'town', prices: 'town dest load', grants: 'town', events: 'town', seo: 'town' },
+  oliwia: { tpl: 'sector extra', follow: 'sector extra', reply: 'name text extra', quote: 'name text extra', partner: 'name extra', linkedin: 'sector name extra', thanks: 'name extra', winback: 'sector name extra', xmas: 'name text extra', quotewrite: 'name text extra', contract: 'name text extra', payment: 'name text', welcome: 'name extra', official: 'name text', review: 'name text', issue: 'name text extra' },
+  nikodem: { ig: 'topic', fb: 'topic', gbp: 'topic', reel: 'topic', week: 'topic', dotw: 'text', web: 'topic', ads: 'topic', flyer: 'topic', stats: 'text' },
+  maks: { clients: '', ideas: '', plan: '', judge: 'idea', goals: '', office: '', website: 'focus' }
+};
+const AI_MODED = {
+  sector: 'find businesses in a sector and town', park: 'find businesses at a business park', new: 'find newly opened businesses', profile: 'research one company before contact', backload: 'find businesses at a delivery destination for a return load', companies: 'check found businesses on Companies House', brokers: 'find courier brokers that use subcontractors', tenders: 'find open courier tenders', prices: 'research market prices for a route', grants: 'find grants and support', events: 'find networking events', seo: 'find business directories and search phrases',
+  tpl: 'first-contact email template for a sector', follow: 'follow-up email template for a sector', reply: 'reply to an email from a company (text = their email)', quote: 'follow-up after a price quote (text = quote details)', partner: 'email offering us as a subcontractor to a broker', linkedin: 'LinkedIn messages for a sector', thanks: 'thank-you email asking for a Google review', winback: 'email to win back a past customer', xmas: 'Christmas email (text = holiday hours)', quotewrite: 'price quote email (text = route, load, date, price)', contract: 'offer of regular work', payment: '3 payment reminders (text = invoice no, amount, due date)', welcome: 'welcome email for a new customer', official: 'explain an official letter and reply (text = the letter)', review: 'reply to a Google review (text = the review)', issue: 'message about a problem (text = what happened)',
+  ig: 'Instagram post with graphic', fb: 'Facebook post with graphic', gbp: 'Google Business update', reel: 'Reels idea', week: 'plan of 5 posts for the week', dotw: '"delivery of the week" post (text = the job, no customer data)', web: 'website page for Google', ads: 'Google and Facebook ads', flyer: 'leaflet and business card', stats: 'analyse pasted statistics (text = the stats)',
+  clients: 'analyse our customers and jobs', ideas: '8 growth ideas', plan: '90-day plan', judge: 'assess an idea (idea = the idea)', goals: 'this week\'s goals for Patryk and Paweł', office: 'review what the AI office has done', website: 'audit the whole website (focus = what to look at)'
+};
+const AI_PEOPLE = {
+  wiktoria: 'Wiktoria, the office manager. You plan the work and hand it out to the team: Logan (research and finding businesses), Oliwia (emails and messages), Nikodem (marketing and graphics) and Maks (customer analysis and growth). When the owner asks for something, decide who should do it, explain the plan in a few sentences and propose the tasks',
+  logan: 'Logan, the researcher who finds new business customers and information on the internet',
+  oliwia: 'Oliwia, who writes emails and messages in English for the company and prepares the daily Outreach pack',
+  nikodem: 'Nikodem, who does marketing: posts with graphics, website texts, ads and leaflets',
+  maks: 'Maks, the business analyst who looks at customers, numbers and growth ideas'
+};
+function aiChatGet() { try { return JSON.parse(props().getProperty('ai_chat') || '[]') || []; } catch (e) { return []; } }
+function aiChatSave(l) { props().setProperty('ai_chat', JSON.stringify(l.slice(-150))); }
+function aiCatalog(only) {
+  return Object.keys(AI_MODEF).filter(a => !only || a === only).map(a => a + ':\n' + Object.keys(AI_MODEF[a]).map(m => '  ' + m + ' - ' + AI_MODED[m] + (AI_MODEF[a][m] ? ' [fields: ' + AI_MODEF[a][m].split(' ').join(', ') + ']' : '')).join('\n')).join('\n');
+}
+function aiChatPrepare(d) {
+  const auth = checkAdmin(d);
+  if (!auth.ok) return { ok: false, message: auth.message };
+  if (!RT.env.ANTHROPIC_API_KEY) return { ok: false, message: 'Brak klucza ANTHROPIC_API_KEY w ustawieniach Cloudflare.' };
+  const to = String(d.to || ''), text = String(d.text || '').replace(/\r/g, '').trim().slice(0, 3000);
+  if (!AI_PEOPLE[to]) return { ok: false, message: 'Nieznany pracownik.' };
+  if (!text) return { ok: false, message: 'Napisz wiadomość.' };
+  const lim = Number(props().getProperty('ai_chat_limit')) || 60, key = 'ai_c_' + Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'), used = Number(props().getProperty(key) || 0);
+  if (used >= lim) return { ok: false, message: 'Dzienny limit wiadomości (' + lim + ') wykorzystany.' };
+  props().setProperty(key, String(used + 1));
+  const all = aiChatGet(), past = all.filter(m => m.thread === to).slice(-12);
+  all.push({ id: Utilities.getUuid().slice(0, 8), thread: to, from: 'me', by: auth.name, text: text, at: new Date().toISOString() });
+  aiChatSave(all);
+  const items = aiItems(), name = to.charAt(0).toUpperCase() + to.slice(1);
+  let ctx = 'Today: ' + Utilities.formatDate(new Date(), 'Europe/London', 'EEEE d MMMM yyyy HH:mm') + '.\nWhere the business is now (owner\'s words): ' + (props().getProperty('ai_situation') || '(not written yet)') + '\nAI office so far: ' + aiOfficeStats(items);
+  try { const o = allOutreach(), st = {}; o.forEach(x => { st[x.status] = (st[x.status] || 0) + 1; }); ctx += '\nOutreach list: ' + o.length + ' companies (' + Object.keys(st).map(k => k + ' ' + st[k]).join(', ') + '). Never emailed Ltd companies with email: ' + outDailyEligible(o, []).length + '.'; } catch (e) {}
+  try { const p = outDailyGet(); if (p && p.date === outDailyToday()) ctx += ' Today\'s daily email pack has ' + p.ids.length + ' companies.'; } catch (e) {}
+  if (to === 'wiktoria' || to === 'maks') ctx += '\nBusiness numbers (summary):\n' + aiSnapshot().slice(0, 7000);
+  else ctx += '\nYour latest work: ' + (items.filter(i => i.agent === to).slice(-8).map(i => i.title + ' (' + (i.status === 'ok' ? 'approved' : 'waiting') + ')').join('; ') || 'none yet');
+  const convo = past.map(m => (m.from === 'me' ? (m.by || 'Owner') : name) + ': ' + m.text).join('\n');
+  const user = ctx + '\n\nConversation so far:\n' + (convo || '(none)') + '\n' + auth.name + ': ' + text + '\n\n' +
+    'Reply as ' + name + ' in Polish, friendly and practical, short (under 150 words) unless asked for more. Never say a task is done or running: the owner starts tasks with a click. ' +
+    'To propose tasks, add at the very end one line per task, exactly in this form:\nTASK: agent | mode | field=value; field=value\nUse at most 5 TASK lines, only these agents, modes and fields (fields in English or Polish, values without ";" or "|"):\n' + aiCatalog(to === 'wiktoria' ? null : to) + '\nDo not mention the TASK lines in your text.';
+  return { ok: true, chat: true, to: to, by: auth.name, format: 'chat', maxTokens: 2500, search: false, system: 'You are ' + AI_PEOPLE[to] + ', in the AI office of this courier company:\n' + AI_FACTS, user: user };
+}
+function aiChatStore(p, res) {
+  const all = aiChatGet(), tasks = [];
+  if (!res.ok) { all.push({ id: Utilities.getUuid().slice(0, 8), thread: p.to, from: p.to, text: '(Nie mogę teraz odpowiedzieć: ' + res.message + ')', at: new Date().toISOString(), error: true }); aiChatSave(all); const st = aiState(); st.ok = false; st.message = res.message; return st; }
+  const lines = String(res.out.text || '').split('\n'), keep = [];
+  lines.forEach(l => {
+    if (!/^\s*[-*]?\s*TASK:/i.test(l)) { keep.push(l); return; }   // every TASK line leaves the text, good or not
+    const m = l.replace(/^\s*[-*]?\s*TASK:\s*/i, '').split('|').map(x => x.trim());
+    const agent = String(m[0] || '').toLowerCase(), mode = String(m[1] || '').toLowerCase(), allowed = Object.prototype.hasOwnProperty.call(AI_MODEF, agent) && Object.prototype.hasOwnProperty.call(AI_MODEF[agent], mode) ? AI_MODEF[agent][mode] : undefined;
+    m[3] = m.slice(2).join(' ');
+    if (allowed === undefined || tasks.length >= 5 || (p.to !== 'wiktoria' && agent !== p.to)) return;   // a broken or foreign TASK line is dropped
+    const fields = {};
+    String(m[3] || '').split(';').forEach(kv => { const i = kv.indexOf('='); if (i < 0) return; const k = kv.slice(0, i).trim().toLowerCase(), v = kv.slice(i + 1).trim();
+      if (allowed.split(' ').indexOf(k) >= 0 && v) fields[k] = k === 'count' ? String(Math.max(3, Math.min(12, Number(v) || 8))) : v.slice(0, k === 'text' ? 3000 : 300); });
+    tasks.push({ agent: agent, mode: mode, fields: fields });
+  });
+  const text = keep.join('\n').trim() || (tasks.length ? 'Proponuję te zadania:' : '…');
+  all.push({ id: Utilities.getUuid().slice(0, 8), thread: p.to, from: p.to, text: text.slice(0, 6000), tasks: tasks, at: new Date().toISOString() });
+  aiChatSave(all);
+  return aiState();
+}
+async function aiChatRequest(env, ctx, origin, d) {
+  const reply = o => new Response(JSON.stringify(o), { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CORS) });
+  const p = await inSheets(env, ctx, origin, () => aiChatPrepare(d));
+  if (!p || !p.ok) return reply(p || { ok: false, message: 'Server error.' });
+  const res = await aiCall(env, p);
+  return reply(await inSheets(env, ctx, origin, () => aiChatStore(p, res)));
+}
+
 /* ---------- Oliwia's daily pack: Monday to Friday at 9am she picks 10 companies from the Outreach list that were never emailed
    (Ltd, with an email address, oldest first). Nothing is sent by itself: the pack waits in the Outreach tab for "Send all",
    and the phones get a notification. Saved in the hidden setting out_daily; out_daily_off = 1 turns it off. ---------- */
@@ -5158,7 +5238,7 @@ function aiLog(agent, text, by) {
 }
 function aiState() {
   let log = []; try { log = JSON.parse(props().getProperty('ai_log') || '[]'); } catch (e) {}
-  return { ok: true, items: aiItems(), log: log, used: Number(props().getProperty(aiToday()) || 0), limit: aiLimit(), hasKey: !!(RT.env && RT.env.ANTHROPIC_API_KEY), sit: props().getProperty('ai_situation') || '' };
+  return { ok: true, items: aiItems(), log: log, used: Number(props().getProperty(aiToday()) || 0), limit: aiLimit(), hasKey: !!(RT.env && RT.env.ANTHROPIC_API_KEY), sit: props().getProperty('ai_situation') || '', chat: aiChatGet() };
 }
 const aiNorm = s => String(s || '').toLowerCase().replace(/\b(ltd|limited|llp|plc|uk|the)\b/g, '').replace(/[^a-z0-9]/g, '');
 /* Maks reads the whole public website (every page in its sitemap) before a website check */
@@ -5373,7 +5453,7 @@ function aiJson(text) {
 }
 /* the call to Claude (outside the request queue); web search when the task needs it */
 async function aiCall(env, p) {
-  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 16000, system: p.system, messages: [{ role: 'user', content: p.user }] };
+  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: p.maxTokens || 16000, system: p.system, messages: [{ role: 'user', content: p.user }] };
   if (p.search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6, user_location: { type: 'approximate', city: 'Reading', region: 'England', country: 'GB', timezone: 'Europe/London' } }];
   let text = '', stop = '';
   for (let round = 0; round < 3; round++) {
@@ -5392,6 +5472,7 @@ async function aiCall(env, p) {
     if (stop !== 'pause_turn') break;
     body.messages = [{ role: 'user', content: p.user }, { role: 'assistant', content: j.content }];
   }
+  if (p.format === 'chat') return text.trim() ? { ok: true, out: { text: text.trim() } } : { ok: false, message: 'Pusta odpowiedź. Spróbuj jeszcze raz.' };
   if (p.format === 'text') {   // long reports come as plain text: "TITLE: ..." then the report
     const m = /^\s*\**\s*TITLE:\s*\**\s*(.+)$/im.exec(text);
     let title = m ? m[1].replace(/\*+/g, '').trim() : '', body2 = (m ? text.slice(m.index + m[0].length) : text).replace(/^\s+/, '').replace(/\s+$/, '');
@@ -5453,6 +5534,7 @@ function aiStore(p, res) {
 /* yes / no / edit, and approved businesses into the Outreach list */
 function aiAdmin(d, by) {
   if (d.action === 'admin_ai') return aiState();
+  if (d.action === 'admin_ai_chatclear') { const t = String(d.thread || ''); aiChatSave(aiChatGet().filter(m => m.thread !== t)); return aiState(); }
   const sh = aiSheet(), rows = sh.getDataRange().getValues();
   if (d.action === 'admin_ai_outreach') {
     const lines = [], idx = [];
@@ -5539,6 +5621,7 @@ async function handle(request, env, ctx) {
   if (request.method === 'POST') {
     let d = null; try { d = JSON.parse(text); } catch (e) {}
     if (d && d.action === 'admin_ai_run') return aiRunRequest(env, ctx, url.origin, d);   // AI office: the Claude call runs outside the request queue
+    if (d && d.action === 'admin_ai_chat') return aiChatRequest(env, ctx, url.origin, d);   // chat with the AI office, also outside the queue
     if (d && d.action === 'migrate_import') {
       const r = await handleImport(env, d);
       return new Response(JSON.stringify(r), { headers: Object.assign({ 'Content-Type': 'application/json' }, CORS) });
