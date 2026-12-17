@@ -2005,7 +2005,7 @@ function outDailyBox(){
   if(!odSt){box.appendChild(el('div','sub','Ładuję…'));odLoad();return box}
   const sw=el('label','');sw.style.cssText='display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:.92rem;margin:0 0 8px';
   const cb=el('input');cb.type='checkbox';cb.style.width='auto';cb.checked=odSt.on;cb.onchange=()=>odDo({action:'admin_out_daily_on',on:cb.checked});
-  sw.append(cb,'Codziennie pon–pt o 9:00 przygotuj 10 firm (wysyłasz ty)');box.appendChild(sw);
+  sw.append(cb,'Codziennie pon–pt przed 7:30 przygotuj 10 firm (wysyłasz ty)');box.appendChild(sw);
   const p=odSt.pack,today=new Date().toDateString();
   if(!p){box.appendChild(el('div','sub','Na dziś nie ma jeszcze paczki. Firm do pierwszego maila na liście: '+odSt.left+'.'));
     const mk=el('button','btn g','Przygotuj paczkę teraz');mk.type='button';mk.onclick=()=>{mk.disabled=true;odDo({action:'admin_out_daily_make'})};const a=el('div','acts');a.appendChild(mk);box.appendChild(a);return box}
@@ -2515,7 +2515,7 @@ function aiPerson(k){const s=AIA[k];return `<g class="aidesk${aiBusy[k]?' on':''
 <polygon points="0,-6 66,27 0,60 -66,27" fill="#5B3F2A"/><polygon points="-66,27 0,60 0,70 -66,37" fill="#47311F"/><polygon points="0,60 66,27 66,37 0,70" fill="#3A2818"/>
 <g transform="translate(-6 -4)"><polygon points="-20,-34 20,-14 20,14 -20,-6" fill="#1B2638" stroke="#0A1220" stroke-width="2"/><polygon class="scr" points="-17,-29 17,-12 17,9 -17,-8" fill="#2C4A78"/><rect x="-3" y="10" width="6" height="10" fill="#0A1220"/></g>
 <rect x="18" y="14" width="22" height="10" rx="2" fill="#D7DEE8" transform="skewY(26)"/>
-<g transform="translate(14 -26)"><path d="M-17,40 q0,-30 17,-30 q17,0 17,30 z" fill="${s.c}"/>${s.long?`<path d="M-13,-2 q-3,22 4,30 l18,0 q7,-8 4,-30 z" fill="${s.hair}"/>`:''}<circle cy="-6" r="12" fill="${s.skin}"/><path d="M-12,-8 q2,-14 12,-14 q10,0 12,14 q-6,-6 -12,-6 q-6,0 -12,6 z" fill="${s.hair}"/></g>
+<g transform="translate(14 -26)">${s.long?`<path d="M-14,-8 q-4,20 1,30 l26,0 q5,-10 1,-30 z" fill="${s.hair}"/>`:''}<path d="M-17,40 q0,-30 17,-30 q17,0 17,30 z" fill="${s.c}"/><circle cy="-6" r="12" fill="${s.skin}"/><path d="M-12,-8 q2,-14 12,-14 q10,0 12,14 q-6,-6 -12,-6 q-6,0 -12,6 z" fill="${s.hair}"/></g>
 <g class="dots" transform="translate(44 -46)"><rect x="-18" y="-11" width="36" height="20" rx="10" fill="#fff"/><circle cx="-8" r="3" fill="#0B1424"/><circle r="3" fill="#0B1424"/><circle cx="8" r="3" fill="#0B1424"/></g>
 <g transform="translate(0 92)"><rect x="-74" y="-14" width="148" height="30" rx="15" fill="#0B1424" stroke="${s.c}" stroke-width="1.5"/><circle cx="-58" cy="1" r="5" fill="${s.c}"/><text x="-48" y="-1" fill="#E8EEF6" font-size="13" font-weight="700">${s.n}</text><text x="-48" y="11" fill="#93A1B5" font-size="9.5">${aiBusy[k]?'pracuje…':s.job}</text></g></g></g>`}
 function aiOffice(){return `<svg viewBox="0 0 800 470" role="img" aria-label="Biuro AI" font-family="Inter,system-ui,sans-serif">

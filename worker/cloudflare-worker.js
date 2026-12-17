@@ -4608,7 +4608,7 @@ async function aiChatRequest(env, ctx, origin, d) {
   return reply(await inSheets(env, ctx, origin, () => aiChatStore(p, res)));
 }
 
-/* ---------- Oliwia's daily pack: Monday to Friday at 9am she picks 10 companies from the Outreach list that were never emailed
+/* ---------- Oliwia's daily pack: Monday to Friday at 7am (ready before 7:30) she picks 10 companies from the Outreach list that were never emailed
    (Ltd, with an email address, oldest first). Nothing is sent by itself: the pack waits in the Outreach tab for "Send all",
    and the phones get a notification. Saved in the hidden setting out_daily; out_daily_off = 1 turns it off. ---------- */
 function outDailyGet() { try { return JSON.parse(props().getProperty('out_daily') || 'null'); } catch (e) { return null; } }
@@ -4626,7 +4626,7 @@ function outDailyMake() {
 }
 function outDailyDue() {   // a weekday, 9am or later, switched on, no pack yet today
   const now = new Date(), cur = outDailyGet();
-  return props().getProperty('out_daily_off') !== '1' && Utilities.formatDate(now, 'Europe/London', 'HH') >= '09' && ['Sat', 'Sun'].indexOf(Utilities.formatDate(now, 'Europe/London', 'EEE')) < 0 && !(cur && cur.date === outDailyToday());
+  return props().getProperty('out_daily_off') !== '1' && Utilities.formatDate(now, 'Europe/London', 'HH') >= '07' && ['Sat', 'Sun'].indexOf(Utilities.formatDate(now, 'Europe/London', 'EEE')) < 0 && !(cur && cur.date === outDailyToday());
 }
 function outDailyState() {
   if (outDailyDue()) outDailyMake();   // the panel was opened before the hourly timer made today's pack
@@ -4646,7 +4646,7 @@ function outDailyAdmin(d) {
 }
 function outDailyCron() {   // called by the hourly Cron Trigger
   if (props().getProperty('out_daily_off') === '1') return null;
-  if (!outDailyDue() || Utilities.formatDate(new Date(), 'Europe/London', 'HH') > '11') return null;
+  if (!outDailyDue() || Utilities.formatDate(new Date(), 'Europe/London', 'HH') > '10') return null;
   const r = outDailyMake();
   if (r.pack.ids.length) notifyPhones('📬 Oliwia: ' + r.pack.ids.length + ' maili do firm czeka na wysłanie (panel → Outreach → Paczka na dziś).' + (r.left < 20 ? ' Na liście zostało już tylko ' + r.left + ' firm do pierwszego maila.' : ''));
   else notifyPhones('📬 Oliwia: brak firm do pierwszego maila na liście Outreach. Dodaj nowe firmy (np. od Logana).');
