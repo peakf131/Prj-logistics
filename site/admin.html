@@ -176,6 +176,7 @@ body.wide main{max-width:min(1600px,100%)}
 .aimsg .who{font-size:.78rem;color:#6B7685}.aimsg .txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;margin-top:2px}
 .aitasks{display:grid;gap:8px;margin-top:8px}.aitask{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1.5px dashed var(--line);border-left:4px solid var(--c);border-radius:10px;padding:7px 10px}.aitask .btn{padding:6px 12px;font-size:.85rem;flex:none}
 .aichatin{display:flex;gap:8px;align-items:flex-end}.aichatin textarea{flex:1;margin:0}
+.airep{border:1.5px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:8px 12px;margin-bottom:8px}.airep summary{cursor:pointer;font-size:.9rem}.airep .d{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem;margin-top:8px;max-height:420px;overflow:auto}
 .aiwrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:980px){.aiwrap{grid-template-columns:minmax(0,1fr)}}
 .aimain,.aiside{display:grid;gap:14px;align-content:start}.aiside .obox,.aipanel{margin:0}
 .aioffice{background:radial-gradient(70% 60% at 50% 40%,#12284A,#08142A 70%);border-radius:16px;overflow:hidden;position:relative}.aioffice svg{display:block;width:100%;height:auto}
@@ -2505,7 +2506,7 @@ const AI_MODES={
   ['Reklama i strona',[['web','Tekst na stronę (pod Google)','topic','Nikodem, napisz tekst'],['ads','Reklamy Google i Facebook','topic','Nikodem, przygotuj reklamy'],['flyer','Ulotka i wizytówka','topic','Nikodem, przygotuj ulotkę'],['stats','Analiza wyników (wklej statystyki)','text','Nikodem, analizuj','Wklej statystyki (zasięg, polubienia, kliknięcia, telefony…)','']]]],
  maks:[['Analiza i rozwój',[['clients','Analiza klientów i zleceń (dane z panelu)','sit','Maks, analizuj klientów'],['ideas','Pomysły na rozwój','sit','Maks, daj pomysły'],['plan','Plan na 90 dni','sit','Maks, ułóż plan'],['judge','Oceń mój pomysł','sit idea','Maks, oceń pomysł'],['goals','Cele na ten tydzień dla Patryka i Pawła','sit','Maks, ustal cele'],['website','Analiza całej strony prjlogistics.co.uk','sit focus','Maks, przeanalizuj stronę'],['office','Co działa w biurze AI','sit','Maks, oceń biuro']]]]};
 const AI_ROLE={wiktoria:'Kierowniczka biura. Rozmawiasz z nią w oknie rozmowy poniżej: mówisz, co chcesz osiągnąć, a ona rozpisuje plan i rozdziela zadania między Logana, Oliwię, Nikodema i Maksa. Każde zadanie uruchamiasz jednym kliknięciem.',logan:'Szuka w internecie nowych klientów, sprawdza firmy, znajduje brokerów, przetargi, dotacje, ceny na rynku i spotkania biznesowe.',oliwia:'Pisze po angielsku: maile do Outreach, odpowiedzi firmom, wyceny, przypomnienia o płatności, podziękowania, życzenia, odpowiedzi na opinie i wiadomości w trudnych sytuacjach.',nikodem:'Posty z gotowymi grafikami w barwach PRJ, teksty na stronę, reklamy, ulotki i analiza wyników.',maks:'Widzi wasze prawdziwe zlecenia, klientów, wydatki, faktury i Outreach z panelu oraz całą stronę prjlogistics.co.uk. Analizuje je, daje pomysły na rozwój, ocenia twoje pomysły, układa plan i cele dla ciebie i Pawła.'};
-let aiSt=null,aiSel='logan',aiEditId=null,aiLoading=false;const aiBusy={},aiMode={logan:'sector',oliwia:'tpl',nikodem:'ig',maks:'clients'};
+let aiOpenRep='',aiSt=null,aiSel='logan',aiEditId=null,aiLoading=false;const aiBusy={},aiMode={logan:'sector',oliwia:'tpl',nikodem:'ig',maks:'clients'};
 const aiF={sector:'kitchen fitters',town:'Reading',count:'8',place:'',comp:'',dest:'',load:'',name:'',text:'',extra:'',topic:'',idea:'',focus:'',sit:null,ids:[]};
 const aesc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function aiLoad(){if(aiLoading)return;aiLoading=true;try{const d=await api({action:'admin_ai'});if(d.ok){aiSt=d;if(aiF.sit===null)aiF.sit=d.sit||''}else toast(d.message||'Could not load',true)}catch(e){toast('Could not connect',true)}aiLoading=false;if(tab==='__ai')renderAi()}
@@ -2578,7 +2579,7 @@ async function aiStart(k,mode,fields){   // run one task (from the form or from 
   aiBusy[k]=true;renderAi();let d=null,lost=false;
   try{d=await api({action:'admin_ai_run',agent:k,task});if(d&&d.ok)aiSt=d;else if(d)toast(d.message||'Nie udało się',true)}catch(x){lost=true}
   if(lost){aiWatch(k,before);return}
-  aiBusy[k]=false;const md=task.mode;if(d&&d.ok&&k==='logan'&&(md==='emails'||md==='companies')){outItems=null;odSt=null;toast(md==='emails'?'Logan znalazł '+(d.mailFound||0)+' maili. Są już w Outreach (źródło w notatce).':'Logan sprawdził firmy. Wynik jest w notatkach w Outreach.')}
+  aiBusy[k]=false;const md=task.mode;{const rr=(aiSt.items||[]).filter(i=>i.kind==='report');if(rr.length)aiOpenRep=rr[rr.length-1].id}if(d&&d.ok&&k==='logan'&&(md==='emails'||md==='companies')){outItems=null;odSt=null;toast(md==='emails'?'Logan znalazł '+(d.mailFound||0)+' maili. Są już w Outreach (źródło w notatce).':'Logan sprawdził firmy. Wynik jest w notatkach w Outreach.')}
   else if(d&&d.ok)toast(AIA[k].n+': '+(d.added?'gotowe ('+d.added+'), sprawdź „Czeka na Ciebie”.':'nic nowego tym razem.'));if(tab==='__ai')renderAi()}
 async function aiChatSend(){
   const text=aiChatDraft.trim();if(!text||aiChatBusy)return;const to=aiChatTo,n0=((aiSt.chat)||[]).length;
@@ -2589,13 +2590,14 @@ async function aiChatSend(){
 function renderAi(){
   const list=$('list');list.textContent='';
   if(!aiSt){list.appendChild(el('div','empty','Ładuję biuro…'));aiLoad();return}
-  const W=aiSt.items.filter(i=>i.status==='wait').reverse(),A=aiSt.items.filter(i=>i.status==='ok').reverse(),fresh=A.filter(i=>i.kind==='lead'&&!i.data.added);
+  const R=aiSt.items.filter(i=>i.kind==='report').reverse(),W=aiSt.items.filter(i=>i.status==='wait'&&i.kind!=='report').reverse(),A=aiSt.items.filter(i=>i.status==='ok'&&i.kind!=='report').reverse(),fresh=A.filter(i=>i.kind==='lead'&&!i.data.added);
   const busyN=Object.values(aiBusy).filter(Boolean).length;
   const w=el('div','aiwrap');
   w.innerHTML=`<div class="aimain"><div class="aioffice">${aiOffice()}<div class="ailive"><b>NA ŻYWO</b> · ${busyN?Object.keys(aiBusy).filter(k=>aiBusy[k]).map(k=>AIA[k].n).join(', ')+' pracuje…':'Cisza w biurze. Kliknij pracownika, żeby dać mu zadanie.'}</div></div>
 <div class="obox aipanel"><div class="aitabs">${Object.keys(AIA).map(k=>`<button type="button" class="btn ${aiSel===k?'g':'o'}" data-sel="${k}"><i style="background:${AIA[k].c}"></i>${AIA[k].n}</button>`).join('')}</div>${aiForm()}
 <div class="sub" style="margin-top:10px">Dziś: ${aiSt.used} z ${aiSt.limit} zadań.${aiSt.hasKey?'':' <b style="color:#8F1D12">Brak klucza ANTHROPIC_API_KEY w Cloudflare: pracownicy nie ruszą.</b>'}</div></div>${aiChatHtml()}</div>
 <div class="aiside"><div class="obox"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Czeka na Ciebie (${W.length})<button class="btn o" data-reload="1" style="padding:6px 12px;font-size:.85rem">Odśwież</button></h3>${W.length?W.map(aiCard).join(''):'<div class="sub">Na razie nic. Daj zadanie pracownikowi.</div>'}${W.length>1?'<div class="acts"><button class="btn g" data-all="ok">Zatwierdź wszystkie</button><button class="btn r" data-all="no">Odrzuć wszystkie</button></div>':''}</div>
+<div class="obox"><h3>📋 Raporty z pracy (${R.length})</h3>${R.length?R.slice(0,25).map(r=>{const a=AIA[r.agent]||AIA.logan;return `<details class="airep" style="--c:${a.c}"${r.id===aiOpenRep?' open':''}><summary><b>${a.n}</b> · ${aesc(r.title)} · ${aesc(new Date(r.at).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${r.data&&r.data.ok===false?' · <span style="color:#8F1D12">błąd</span>':''}${r.by?' · '+aesc(r.by):''}</summary><div class="d">${aesc((r.data||{}).body||'')}</div><div class="acts"><button class="btn o" data-repdel="${aesc(r.id)}">Usuń raport</button></div></details>`}).join(''):'<div class="sub">Po każdym zadaniu pojawi się tu raport: co pracownik sprawdzał, czego szukał w internecie, jakie strony przejrzał i co znalazł.</div>'}</div>
 <div class="obox"><h3>Zatwierdzone (${A.length})</h3>${fresh.length?`<button class="btn g" data-out="1" style="margin-bottom:10px">Dodaj ${fresh.length} ${fresh.length===1?'firmę':'firm'} do Outreach</button>`:''}${A.length?A.slice(0,40).map(aiCard).join(''):'<div class="sub">Tu trafią rzeczy, które zatwierdzisz.</div>'}</div>
 <div class="obox"><h3>Dziennik</h3><div class="ailog">${(aiSt.log||[]).slice(0,30).map(l=>`<div><b>${aesc((AIA[l.agent]||{}).n||'')}</b> · ${aesc(l.text)} · ${aesc(new Date(l.at).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${l.by?' · '+aesc(l.by):''}</div>`).join('')||'<div class="sub">Brak działań.</div>'}</div></div></div>`;
   list.appendChild(w);if(AIG)AIG.drawAll();
@@ -2620,6 +2622,7 @@ function renderAi(){
     if(t.dataset.task||t.dataset.taskall){const [mid,ix]=(t.dataset.task||t.dataset.taskall+':').split(':'),m=(aiSt.chat||[]).find(x=>x.id===mid);if(!m)return;
       (t.dataset.taskall?m.tasks:[m.tasks[+ix]]).forEach(x=>{if(x&&AIA[x.agent]&&!aiBusy[x.agent])aiStart(x.agent,x.mode,x.fields)});return}
     if(t.dataset.reload){aiSt=null;renderAi();return}
+    if(t.dataset.repdel){aiDo({action:'admin_ai_no',id:t.dataset.repdel});return}
     if(t.dataset.all){const ids=aiSt.items.filter(i=>i.status==='wait').map(i=>i.id);aiDo({action:t.dataset.all==='ok'?'admin_ai_ok':'admin_ai_no',ids});return}
     if(t.dataset.out){t.disabled=true;const d=await aiDo({action:'admin_ai_outreach'});if(d&&d.outreach){toast('Dodano do Outreach: '+d.outreach.added+(d.outreach.skipped?', pominięto '+d.outreach.skipped+' (już były lub błędny email)':'')+'.');outItems=null}return}
     const box=t.closest('.aiit');if(!box)return;const id=box.dataset.id,it=aiSt.items.find(x=>x.id===id);if(!it)return;const a=t.dataset.a;

@@ -4578,7 +4578,7 @@ function aiChatPrepare(d) {
       o.slice(0, 200).map(x => x.name + ' | ' + (x.sector || '') + ' | ' + (String(x.area || '').split(',')[0]) + ' | ' + (x.ltd ? 'Ltd' : 'not Ltd') + ' | ' + x.status + ' | ' + (validEmail(x.email) ? 'email' : 'no email') + ((/\[CH [^\]]*\]/.exec(x.note) || [''])[0] ? ' | ' + (/\[CH [^\]]*\]/.exec(x.note) || [''])[0] : '')).join('\n');
   } catch (e) {}
   if (to === 'wiktoria' || to === 'maks') ctx += '\nBusiness numbers (summary):\n' + aiSnapshot().slice(0, 7000);
-  else ctx += '\nYour latest work: ' + (items.filter(i => i.agent === to).slice(-8).map(i => i.title + ' (' + (i.status === 'ok' ? 'approved' : 'waiting') + ')').join('; ') || 'none yet');
+  else ctx += '\nYour latest work: ' + (items.filter(i => i.agent === to && i.kind !== 'report').slice(-8).map(i => i.title + ' (' + (i.status === 'ok' ? 'approved' : 'waiting') + ')').join('; ') || 'none yet');
   const convo = past.map(m => (m.from === 'me' ? (m.by || 'Owner') : name) + ': ' + m.text).join('\n');
   const user = ctx + '\n\nConversation so far:\n' + (convo || '(none)') + '\n' + auth.name + ': ' + text + '\n\n' +
     'Reply as ' + name + ' in Polish, friendly and practical, short (under 150 words) unless asked for more. Never say a task is done or running: the owner starts tasks with a click. You cannot browse the internet in this chat: anything that needs checking or searching is done by a task, so propose the task instead of asking the owner to paste data (for example Companies House checks: logan | companies, which reads the Outreach list by itself). ' +
@@ -5233,7 +5233,7 @@ function aiRow(r) {
   const t = v => (v instanceof Date ? v.toISOString() : String(v || ''));
   return { id: String(r[0]), agent: String(r[1]), kind: String(r[2]), status: String(r[3]), title: String(r[4]), data: data, at: t(r[6]), updated: t(r[7]), by: String(r[8] || '') };
 }
-function aiItems() { return aiSheet().getDataRange().getValues().slice(1).filter(r => r[0]).map(aiRow); }
+function aiItems() { return aiSheet().getDataRange().getValues().slice(1).filter(r => r[0]).map(aiRow); }   // includes the work reports (kind 'report')
 function aiToday() { return 'ai_n_' + Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'); }
 function aiLimit() { const n = Number(props().getProperty('ai_daily_limit')); return n > 0 ? Math.min(n, 200) : 25; }
 function aiLog(agent, text, by) {
@@ -5351,13 +5351,13 @@ function aiPrepare(d) {
     else if (mode === 'brokers') leads('courier broker / subcontracting', town, 'brokerzy', 'Find up to ' + n + ' courier brokers, logistics companies and larger courier firms (near ' + town + ', along the M4 corridor, or UK-wide) that use self-employed owner drivers or subcontract same-day van work. In "why" (Polish) say how they work with subcontractors and how to join.');
     else if (mode === 'emails') {   // Outreach companies without an email: to contact, Ltd and best-fitting sectors first; ones already tried are skipped
       const fit = x => /kitchen|joiner|carpent|metal|fabricat|engineer|electrical|wholesal|plumb|print|solar|furniture|parts|manufactur/i.test((x.sector || '') + ' ' + x.name) ? 0 : 1;
-      let O = []; try { O = allOutreach().filter(o => !validEmail(o.email) && o.status !== 'stop' && o.status !== 'no' && !/\[Email AI /.test(o.note) && !/\[CH [^\]]*(dissolved|liquidation)/i.test(o.note))
-        .sort((a, b) => (a.status === 'todo' ? 0 : 1) - (b.status === 'todo' ? 0 : 1) || (a.ltd ? 0 : 1) - (b.ltd ? 0 : 1) || fit(a) - fit(b) || String(a.addedAt).localeCompare(String(b.addedAt))).slice(0, 10); } catch (e) {}
-      if (!O.length) return { ok: false, message: 'Wszystkie firmy z Outreach mają już email albo były już szukane.' };
+      let O = []; try { O = allOutreach().filter(o => !validEmail(o.email) && o.status !== 'stop' && o.status !== 'no' && !/\[Email AI [^\]]*nie znaleziono \(2\)/.test(o.note) && !/\[CH [^\]]*(dissolved|liquidation)/i.test(o.note))
+        .sort((a, b) => (/\[Email AI /.test(a.note) ? 1 : 0) - (/\[Email AI /.test(b.note) ? 1 : 0) || (a.status === 'todo' ? 0 : 1) - (b.status === 'todo' ? 0 : 1) || (a.ltd ? 0 : 1) - (b.ltd ? 0 : 1) || fit(a) - fit(b) || String(a.addedAt).localeCompare(String(b.addedAt))).slice(0, 10); } catch (e) {}
+      if (!O.length) return { ok: false, message: 'Wszystkie firmy z Outreach mają już email albo były już szukane dwa razy.' };
       search = true; out = 'mailfind'; label = 'maile dla ' + O.length + ' firm z Outreach'; meta.oids = O.map(o => o.id);
       user = 'For each UK business below, search the web for its official website and a GENERAL contact email address (info@, sales@, office@, enquiries@ and similar) and main phone number. Use only an email that is actually shown on the company\'s own website, Companies House or another official listing; never guess or build one, leave "" if not found. Prefer generic addresses over personal ones.\nCompanies (name | sector | town):\n' +
-        O.map(o => o.name + ' | ' + (o.sector || '') + ' | ' + String(o.area || '').split(',')[0]).join('\n') +
-        '\nReply with ONLY a JSON array, one object per company: [{"name":"as given","email":"","phone":"","website":"https://...","source":"https://page where the email is shown"}]';
+        O.map((o, k) => (k + 1) + '. ' + o.name + ' | ' + (o.sector || '') + ' | ' + String(o.area || '').split(',')[0]).join('\n') +
+        '\nReply with ONLY a JSON array, one object per company, in the same order: [{"n":1,"name":"company name only","email":"","phone":"","website":"https://...","source":"https://page where the email is shown","where":"one short sentence in Polish: where you looked"}]';
     }
     else if (mode === 'companies') {   // the office's own leads first, then companies from the Outreach list not checked yet (to contact first)
       const L = items.filter(i => i.kind === 'lead' && !i.data.ch).slice(0, 10);
@@ -5472,6 +5472,7 @@ async function aiCall(env, p) {
   const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: p.maxTokens || 16000, system: p.system, messages: [{ role: 'user', content: p.user }] };
   if (p.search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6, user_location: { type: 'approximate', city: 'Reading', region: 'England', country: 'GB', timezone: 'Europe/London' } }];
   let text = '', stop = '';
+  const trace = { queries: [], urls: [], inTok: 0, outTok: 0, searches: 0 }; p.trace = trace;
   for (let round = 0; round < 3; round++) {
     let r;
     try {
@@ -5485,6 +5486,11 @@ async function aiCall(env, p) {
     }
     text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     stop = j.stop_reason;
+    (j.content || []).forEach(b => {   // what was searched and which pages came back, for the work report
+      if (b.type === 'server_tool_use' && b.input && b.input.query) trace.queries.push(String(b.input.query).slice(0, 160));
+      if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(r => { if (r && r.url && trace.urls.indexOf(r.url) < 0) trace.urls.push(String(r.url).slice(0, 200)); });
+    });
+    if (j.usage) { trace.inTok += j.usage.input_tokens || 0; trace.outTok += j.usage.output_tokens || 0; trace.searches += (j.usage.server_tool_use && j.usage.server_tool_use.web_search_requests) || 0; }
     if (stop !== 'pause_turn') break;
     body.messages = [{ role: 'user', content: p.user }, { role: 'assistant', content: j.content }];
   }
@@ -5504,7 +5510,27 @@ async function aiCall(env, p) {
   return { ok: true, out: out };
 }
 /* second turn: save the drafts as "waiting for you" */
+/* every task leaves a work report: what was asked, what was searched, which pages were read, what came out, how much it used */
 function aiStore(p, res) {
+  const rep = [], out = aiStoreInner(p, res, rep), t = p.trace || { queries: [], urls: [], inTok: 0, outTok: 0, searches: 0 };
+  try {
+    const items = (out && out.items) || [];
+    if (!rep.length && res.ok) { const fresh = items.filter(i => i.status === 'wait' && i.kind !== 'report').slice(-(out.added || 0)); rep.push((out.added || 0) ? 'Wyniki (' + out.added + ', czekają na ciebie):\n' + fresh.map(i => '• ' + i.title).join('\n') : 'Brak nowych wyników.'); }
+    if (!res.ok) rep.push('❌ Błąd: ' + res.message);
+    const body = rep.join('\n') +
+      (t.queries.length ? '\n\nCzego szukał w internecie (' + t.queries.length + '):\n' + t.queries.map(q => '🔎 ' + q).join('\n') : (p.search ? '\n\nNie użył wyszukiwarki.' : '')) +
+      (t.urls.length ? '\n\nPrzejrzane strony (' + t.urls.length + '):\n' + t.urls.slice(0, 40).join('\n') : '') +
+      '\n\nZużycie: ' + Math.round((t.inTok + t.outTok) / 100) / 10 + ' tys. tokenów' + (t.searches ? ', wyszukiwań: ' + t.searches : '') + '.';
+    const sh = aiSheet(), now = new Date();
+    sh.appendRow([Utilities.getUuid().replace(/-/g, '').slice(0, 12), p.agent, 'report', 'ok', safeCell(String(p.label || p.meta.tag || 'zadanie').slice(0, 200)), JSON.stringify({ body: body.slice(0, 15000), ok: !!res.ok }), now, now, p.by]);
+    const rows = sh.getDataRange().getValues(), reps = [];   // keep the last 40 reports
+    for (let i = 1; i < rows.length; i++) if (String(rows[i][2]) === 'report') reps.push(i);
+    for (let k = reps.length - 41; k >= 0; k--) sh.deleteRow(reps[k] + 1);
+    if (out && out.items) { const st = aiState(); Object.keys(out).forEach(k => { if (k !== 'items' && k !== 'log') st[k] = out[k]; }); return st; }
+  } catch (e) { logError('AI report: ' + e); }
+  return out;
+}
+function aiStoreInner(p, res, rep) {
   if (!res.ok) { aiLog(p.agent, 'Błąd: ' + res.message, p.by); return { ok: false, message: res.message }; }
   const sh = aiSheet(), items = aiItems(), list = (Array.isArray(res.out) ? res.out : [res.out]).filter(o => o && typeof o === 'object'), now = new Date();
   let n = 0;
@@ -5515,24 +5541,28 @@ function aiStore(p, res) {
     try { allOutreach().forEach(o => seen.push(aiNorm(o.name))); } catch (e) {}
     list.forEach(o => {
       if (!o.name) return; const k = aiNorm(o.name); if (!k || seen.indexOf(k) >= 0) return; seen.push(k);
+      rep.push('• ' + o.name + (validEmail(String(o.email || '')) ? ' · ' + o.email : ' · bez maila') + (o.source ? '\n   źródło: ' + String(o.source).slice(0, 150) : ''));
       add('lead', o.name, { email: validEmail(String(o.email || '')) ? String(o.email).slice(0, 160) : '', phone: cleanText(o.phone, 40), town: cleanText(o.town, 40) || p.meta.town, sector: cleanText(o.sector, 60) || p.meta.sector,
         website: url(o.website), source: url(o.source), ltd: !!o.ltd || /\b(ltd|limited|llp|plc)\b/i.test(String(o.name)), why: cleanText(o.why, 300) });
     });
     aiLog(p.agent, 'Znalazł ' + n + ' firm: ' + p.label, p.by);
+    rep.unshift('Nowe firmy (czekają na ciebie): ' + n + (list.length > n ? '. Pominięte, bo już są na listach: ' + (list.filter(o => o && o.name).length - n) : '') + '.');
   } else if (p.out === 'mailfind') {   // write found emails / phones straight into the Outreach list, with the source in the note
     const osh = outreachSheet(), orows = osh.getDataRange().getValues(), seen = {}, day = Utilities.formatDate(now, 'Europe/London', 'dd.MM');
-    list.forEach(o => { if (o && o.name) seen[aiNorm(o.name)] = o; });
+    const byN = {}; list.forEach(o => { if (!o) return; if (o.name) seen[aiNorm(String(o.name).split('|')[0])] = o; if (Number(o.n)) byN[Number(o.n)] = o; });
     let found = 0;
     for (let i = 1; i < orows.length; i++) {
-      const id = String(orows[i][0]); if ((p.meta.oids || []).indexOf(id) < 0) continue;
-      const o = seen[aiNorm(orows[i][1])] || {}, em = String(o.email || '').trim(), ok = validEmail(em) && !validEmail(String(orows[i][2] || ''));
+      const id = String(orows[i][0]), pos = (p.meta.oids || []).indexOf(id); if (pos < 0) continue;
+      const o = seen[aiNorm(orows[i][1])] || (byN[pos + 1] && aiNorm(String(byN[pos + 1].name || '').split('|')[0]).slice(0, 6) === aiNorm(orows[i][1]).slice(0, 6) ? byN[pos + 1] : null) || {}, em = String(o.email || '').trim(), ok = validEmail(em) && !validEmail(String(orows[i][2] || ''));
       if (ok) { osh.getRange(i + 1, 3).setValue(em.slice(0, 160)); found++; }
       const ph = cleanText(o.phone, 40); if (ph && !String(orows[i][3] || '').trim()) osh.getRange(i + 1, 4).setValue(safeCell(ph));
       const src = /^https:\/\//.test(String(o.source || '')) ? String(o.source).slice(0, 150) : /^https:\/\//.test(String(o.website || '')) ? String(o.website).slice(0, 150) : '';
-      const tag = '[Email AI ' + day + ': ' + (ok ? 'znaleziony' + (src ? ', źródło ' + src : '') : 'nie znaleziono') + ']', note = String(orows[i][11] || '').replace(/\s*\[Email AI [^\]]*\]/g, '').trim();
+      const tag = '[Email AI ' + day + ': ' + (ok ? 'znaleziony' + (src ? ', źródło ' + src : '') : /\[Email AI [^\]]*nie znaleziono/.test(String(orows[i][11] || '')) ? 'nie znaleziono (2)' : 'nie znaleziono') + ']', note = String(orows[i][11] || '').replace(/\s*\[Email AI [^\]]*\]/g, '').trim();
       osh.getRange(i + 1, 12).setValue(safeCell((tag + (note ? ' ' + note : '')).slice(0, 500))); osh.getRange(i + 1, 14).setValue(now); n++;
+      rep.push((ok ? '✅ ' : '❌ ') + orows[i][1] + (ok ? ' → ' + em : ' → nie znaleziono maila') + (ph ? ' · tel. ' + ph : '') + (src ? '\n   źródło: ' + src : '') + (o.where ? '\n   ' + cleanText(o.where, 200) : ''));
     }
     aiLog('logan', 'Maile do Outreach: znalazł ' + found + ' z ' + n, p.by);
+    rep.unshift('Znalezione maile: ' + found + ' z ' + n + '. Znalezione są już wpisane w Outreach.');
     const st0 = aiState(); st0.added = found; st0.mailFound = found; return st0;
   } else if (p.out === 'ch') {
     const rows = sh.getDataRange().getValues(), osh = outreachSheet(), orows = osh.getDataRange().getValues(), done = {};
@@ -5551,6 +5581,7 @@ function aiStore(p, res) {
         if (typeof o.ltd === 'boolean') osh.getRange(i + 1, 7).setValue(o.ltd ? 'yes' : '');
         osh.getRange(i + 1, 14).setValue(now); n++; done[id] = 1; break;
       }
+      rep.push('• ' + o.name + ': ' + chText(o) + (typeof o.ltd === 'boolean' ? (o.ltd ? ' · Ltd' : ' · nie Ltd') : ''));
     });
     aiLog('logan', 'Companies House: sprawdzono ' + n + ((p.meta.oids || []).length ? ' (w tym z listy Outreach)' : ''), p.by);
   } else if (p.out === 'emails') {
