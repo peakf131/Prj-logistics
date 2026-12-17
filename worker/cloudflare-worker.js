@@ -4532,13 +4532,13 @@ function outreachDelete(id) {
    Workers only PROPOSE tasks (lines "TASK: agent | mode | field=value; ..."); the owner starts each one with a click.
    Kept in the hidden setting ai_chat (last 150 messages). Its own daily limit: ai_chat_limit, default 60 messages. ---------- */
 const AI_MODEF = {
-  logan: { sector: 'sector town count', park: 'place count', new: 'sector town count', profile: 'comp', backload: 'dest count', companies: '', brokers: 'town count', tenders: 'town', prices: 'town dest load', grants: 'town', events: 'town', seo: 'town' },
+  logan: { sector: 'sector town count', park: 'place count', new: 'sector town count', profile: 'comp', backload: 'dest count', companies: '', emails: '', brokers: 'town count', tenders: 'town', prices: 'town dest load', grants: 'town', events: 'town', seo: 'town' },
   oliwia: { tpl: 'sector extra', follow: 'sector extra', reply: 'name text extra', quote: 'name text extra', partner: 'name extra', linkedin: 'sector name extra', thanks: 'name extra', winback: 'sector name extra', xmas: 'name text extra', quotewrite: 'name text extra', contract: 'name text extra', payment: 'name text', welcome: 'name extra', official: 'name text', review: 'name text', issue: 'name text extra' },
   nikodem: { ig: 'topic', fb: 'topic', gbp: 'topic', reel: 'topic', week: 'topic', dotw: 'text', web: 'topic', ads: 'topic', flyer: 'topic', stats: 'text' },
   maks: { clients: '', ideas: '', plan: '', judge: 'idea', goals: '', office: '', website: 'focus' }
 };
 const AI_MODED = {
-  sector: 'find businesses in a sector and town', park: 'find businesses at a business park', new: 'find newly opened businesses', profile: 'research one company before contact', backload: 'find businesses at a delivery destination for a return load', companies: 'check 10 businesses on Companies House (status, Ltd, number, director); it reads the lists itself: first the office\'s own leads, then companies from the Outreach list not checked yet, and writes the result into each company\'s Outreach note. No fields needed: run it several times to cover the whole list', brokers: 'find courier brokers that use subcontractors', tenders: 'find open courier tenders', prices: 'research market prices for a route', grants: 'find grants and support', events: 'find networking events', seo: 'find business directories and search phrases',
+  sector: 'find businesses in a sector and town', park: 'find businesses at a business park', new: 'find newly opened businesses', profile: 'research one company before contact', backload: 'find businesses at a delivery destination for a return load', emails: 'find email addresses (and phone, website) for 10 companies on the Outreach list that have no email yet, best-fitting first; it reads the list itself and writes what it finds straight into Outreach. No fields needed: run it several times to cover the list', companies: 'check 10 businesses on Companies House (status, Ltd, number, director); it reads the lists itself: first the office\'s own leads, then companies from the Outreach list not checked yet, and writes the result into each company\'s Outreach note. No fields needed: run it several times to cover the whole list', brokers: 'find courier brokers that use subcontractors', tenders: 'find open courier tenders', prices: 'research market prices for a route', grants: 'find grants and support', events: 'find networking events', seo: 'find business directories and search phrases',
   tpl: 'first-contact email template for a sector', follow: 'follow-up email template for a sector', reply: 'reply to an email from a company (text = their email)', quote: 'follow-up after a price quote (text = quote details)', partner: 'email offering us as a subcontractor to a broker', linkedin: 'LinkedIn messages for a sector', thanks: 'thank-you email asking for a Google review', winback: 'email to win back a past customer', xmas: 'Christmas email (text = holiday hours)', quotewrite: 'price quote email (text = route, load, date, price)', contract: 'offer of regular work', payment: '3 payment reminders (text = invoice no, amount, due date)', welcome: 'welcome email for a new customer', official: 'explain an official letter and reply (text = the letter)', review: 'reply to a Google review (text = the review)', issue: 'message about a problem (text = what happened)',
   ig: 'Instagram post with graphic', fb: 'Facebook post with graphic', gbp: 'Google Business update', reel: 'Reels idea', week: 'plan of 5 posts for the week', dotw: '"delivery of the week" post (text = the job, no customer data)', web: 'website page for Google', ads: 'Google and Facebook ads', flyer: 'leaflet and business card', stats: 'analyse pasted statistics (text = the stats)',
   clients: 'analyse our customers and jobs', ideas: '8 growth ideas', plan: '90-day plan', judge: 'assess an idea (idea = the idea)', goals: 'this week\'s goals for Patryk and Paweł', office: 'review what the AI office has done', website: 'audit the whole website (focus = what to look at)'
@@ -5349,6 +5349,16 @@ function aiPrepare(d) {
     else if (mode === 'new') leads(sector, town, 'nowe firmy, ' + town, 'Find up to ' + n + ' businesses ("' + sector + '" or any that ship goods) that OPENED or moved into ' + town + ' and nearby (Berkshire) in roughly the 6 months before ' + today + ': new warehouses, units, showrooms, shops, workshops. In "why" (Polish) say when and what opened.');
     else if (mode === 'backload') { const e = need(dest, 'Wpisz, dokąd jedziesz.'); if (e) return e; leads('return load: ' + dest, dest, 'ładunki powrotne z ' + dest, 'Find up to ' + n + ' REAL businesses in or near ' + dest + ' that regularly send goods, parts or materials towards Berkshire, the Thames Valley or West London, or could use a same-day van returning towards Reading. In "why" (Polish) say what they might send our way.'); }
     else if (mode === 'brokers') leads('courier broker / subcontracting', town, 'brokerzy', 'Find up to ' + n + ' courier brokers, logistics companies and larger courier firms (near ' + town + ', along the M4 corridor, or UK-wide) that use self-employed owner drivers or subcontract same-day van work. In "why" (Polish) say how they work with subcontractors and how to join.');
+    else if (mode === 'emails') {   // Outreach companies without an email: to contact, Ltd and best-fitting sectors first; ones already tried are skipped
+      const fit = x => /kitchen|joiner|carpent|metal|fabricat|engineer|electrical|wholesal|plumb|print|solar|furniture|parts|manufactur/i.test((x.sector || '') + ' ' + x.name) ? 0 : 1;
+      let O = []; try { O = allOutreach().filter(o => !validEmail(o.email) && o.status !== 'stop' && o.status !== 'no' && !/\[Email AI /.test(o.note) && !/\[CH [^\]]*(dissolved|liquidation)/i.test(o.note))
+        .sort((a, b) => (a.status === 'todo' ? 0 : 1) - (b.status === 'todo' ? 0 : 1) || (a.ltd ? 0 : 1) - (b.ltd ? 0 : 1) || fit(a) - fit(b) || String(a.addedAt).localeCompare(String(b.addedAt))).slice(0, 10); } catch (e) {}
+      if (!O.length) return { ok: false, message: 'Wszystkie firmy z Outreach mają już email albo były już szukane.' };
+      search = true; out = 'mailfind'; label = 'maile dla ' + O.length + ' firm z Outreach'; meta.oids = O.map(o => o.id);
+      user = 'For each UK business below, search the web for its official website and a GENERAL contact email address (info@, sales@, office@, enquiries@ and similar) and main phone number. Use only an email that is actually shown on the company\'s own website, Companies House or another official listing; never guess or build one, leave "" if not found. Prefer generic addresses over personal ones.\nCompanies (name | sector | town):\n' +
+        O.map(o => o.name + ' | ' + (o.sector || '') + ' | ' + String(o.area || '').split(',')[0]).join('\n') +
+        '\nReply with ONLY a JSON array, one object per company: [{"name":"as given","email":"","phone":"","website":"https://...","source":"https://page where the email is shown"}]';
+    }
     else if (mode === 'companies') {   // the office's own leads first, then companies from the Outreach list not checked yet (to contact first)
       const L = items.filter(i => i.kind === 'lead' && !i.data.ch).slice(0, 10);
       let O = []; try { O = allOutreach().filter(o => !/\[CH /.test(o.note) && o.status !== 'stop' && o.status !== 'no').sort((a, b) => (a.status === 'todo' ? 0 : 1) - (b.status === 'todo' ? 0 : 1) || String(a.addedAt).localeCompare(String(b.addedAt))).slice(0, 10 - L.length); } catch (e) {}
@@ -5509,6 +5519,21 @@ function aiStore(p, res) {
         website: url(o.website), source: url(o.source), ltd: !!o.ltd || /\b(ltd|limited|llp|plc)\b/i.test(String(o.name)), why: cleanText(o.why, 300) });
     });
     aiLog(p.agent, 'Znalazł ' + n + ' firm: ' + p.label, p.by);
+  } else if (p.out === 'mailfind') {   // write found emails / phones straight into the Outreach list, with the source in the note
+    const osh = outreachSheet(), orows = osh.getDataRange().getValues(), seen = {}, day = Utilities.formatDate(now, 'Europe/London', 'dd.MM');
+    list.forEach(o => { if (o && o.name) seen[aiNorm(o.name)] = o; });
+    let found = 0;
+    for (let i = 1; i < orows.length; i++) {
+      const id = String(orows[i][0]); if ((p.meta.oids || []).indexOf(id) < 0) continue;
+      const o = seen[aiNorm(orows[i][1])] || {}, em = String(o.email || '').trim(), ok = validEmail(em) && !validEmail(String(orows[i][2] || ''));
+      if (ok) { osh.getRange(i + 1, 3).setValue(em.slice(0, 160)); found++; }
+      const ph = cleanText(o.phone, 40); if (ph && !String(orows[i][3] || '').trim()) osh.getRange(i + 1, 4).setValue(safeCell(ph));
+      const src = /^https:\/\//.test(String(o.source || '')) ? String(o.source).slice(0, 150) : /^https:\/\//.test(String(o.website || '')) ? String(o.website).slice(0, 150) : '';
+      const tag = '[Email AI ' + day + ': ' + (ok ? 'znaleziony' + (src ? ', źródło ' + src : '') : 'nie znaleziono') + ']', note = String(orows[i][11] || '').replace(/\s*\[Email AI [^\]]*\]/g, '').trim();
+      osh.getRange(i + 1, 12).setValue(safeCell((tag + (note ? ' ' + note : '')).slice(0, 500))); osh.getRange(i + 1, 14).setValue(now); n++;
+    }
+    aiLog('logan', 'Maile do Outreach: znalazł ' + found + ' z ' + n, p.by);
+    const st0 = aiState(); st0.added = found; st0.mailFound = found; return st0;
   } else if (p.out === 'ch') {
     const rows = sh.getDataRange().getValues(), osh = outreachSheet(), orows = osh.getDataRange().getValues(), done = {};
     const chText = o => [o.status, o.number ? 'nr ' + o.number : '', o.since ? 'od ' + o.since : '', o.director ? 'dyrektor: ' + o.director : ''].filter(Boolean).map(x => cleanText(x, 60)).join(' · ') || 'nie znaleziono';
