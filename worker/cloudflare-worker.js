@@ -5318,7 +5318,7 @@ async function aiFetchSite() {
     try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); return r.ok ? aiPageText(u, await r.text()) : 'PAGE ' + u + ' -> HTTP ' + r.status; }
     catch (e) { return 'PAGE ' + u + ' -> could not load'; }
   }));
-  return { pages: urls.length, text: pages.join('\n\n').slice(0, 100000) };
+  return { pages: urls.length, text: pages.join('\n\n').slice(0, 70000) };
 }
 function aiPageText(u, h) {
   const strip = x => String(x).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, ' ').trim();
@@ -5371,7 +5371,7 @@ function aiSnapshot() {
   try { const o = allOutreach(); const st = {}; o.forEach(x => { st[x.status] = (st[x.status] || 0) + 1; }); lines.push('Outreach list: ' + o.length + ' companies (' + Object.keys(st).map(k => k + ' ' + st[k]).join(', ') + ')'); } catch (e) {}
   try { const rv = reviewsSheet().getDataRange().getValues().slice(1).filter(r => r[2]); lines.push('Reviews: ' + rv.length + (rv.length ? ', average ' + r2(rv.reduce((t, r) => t + (Number(r[2]) || 0), 0) / rv.length) + ' stars' : '')); } catch (e) {}
   try { const g = JSON.parse(props().getProperty('goals') || '{}'); if (g && Object.keys(g).length) lines.push('Goals set in the panel: ' + JSON.stringify(g).slice(0, 400)); } catch (e) {}
-  return lines.join('\n').slice(0, 60000);
+  return lines.join('\n').slice(0, 20000);
 }
 function aiOfficeStats(items) {
   const by = f => { const m = {}; items.forEach(i => { const k = f(i); if (k) m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort((a, b) => m[b] - m[a]).slice(0, 15).map(k => k + ': ' + m[k]).join(', ') || 'none'; };
@@ -5608,6 +5608,12 @@ async function aiCall(env, p) {
       if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(r => { if (r && r.url && trace.urls.indexOf(r.url) < 0) trace.urls.push(String(r.url).slice(0, 200)); });
     });
     if (j.usage) { trace.inTok += j.usage.input_tokens || 0; trace.outTok += j.usage.output_tokens || 0; trace.searches += (j.usage.server_tool_use && j.usage.server_tool_use.web_search_requests) || 0; }
+    trace.kinds = (j.content || []).map(b => b.type).join(',');
+    if (!text.trim() && stop !== 'pause_turn' && !trace.retried) {   // nothing written (e.g. it ran out of room while thinking): ask once more, shorter
+      trace.retried = true; const u0 = body.messages[0];
+      body.messages = [Array.isArray(u0.content) ? { role: 'user', content: u0.content.concat([{ type: 'text', text: '\n\nWrite the answer now, in the format asked, and keep it under 1,500 words.' }]) } : { role: 'user', content: u0.content + '\n\nWrite the answer now, in the format asked, and keep it under 1,500 words.' }];
+      continue;
+    }
     if (stop !== 'pause_turn') break;
     body.messages = [body.messages[0], { role: 'assistant', content: j.content }];
   }
@@ -5615,7 +5621,8 @@ async function aiCall(env, p) {
   if (p.format === 'text') {   // long reports come as plain text: "TITLE: ..." then the report
     const m = /^\s*\**\s*TITLE:\s*\**\s*(.+)$/im.exec(text);
     let title = m ? m[1].replace(/\*+/g, '').trim() : '', body2 = (m ? text.slice(m.index + m[0].length) : text).replace(/^\s+/, '').replace(/\s+$/, '');
-    if (!body2) { await logDirect(env, 'AI office: empty report (' + stop + ')'); return { ok: false, message: 'Claude nie zwrócił raportu. Spróbuj jeszcze raz.' }; }
+    if (!body2 && text.trim()) body2 = text.trim();
+    if (!body2) { await logDirect(env, 'AI office: empty report (' + stop + ', ' + (trace.kinds || '') + ')'); return { ok: false, message: stop === 'refusal' ? 'Claude odmówił tego zadania.' : stop === 'max_tokens' ? 'Zadanie było za duże, Claude nie zdążył napisać raportu. Spróbuj z węższym tematem.' : 'Claude nie zwrócił raportu (' + (stop || 'brak powodu') + '). Spróbuj jeszcze raz.' }; }
     if (stop === 'max_tokens') body2 += '\n\n(Raport został ucięty, bo był bardzo długi.)';
     return { ok: true, out: { title: title.slice(0, 200), body: body2 } };
   }
