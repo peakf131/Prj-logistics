@@ -988,7 +988,7 @@ async function handleAdmin(d, out) {
       if (d.action === 'admin_outreach_delete') return send(outreachDelete(cleanText(d.id, 20)));
       if (d.action === 'admin_outreach_email') return send(outreachEmail(d, auth.name));
       if (d.action === 'admin_outreach_email_many') return send(outreachEmailMany(d, auth.name));
-      if (/^admin_out_daily(_make|_remove|_on)?$/.test(String(d.action))) return send(outDailyAdmin(d));
+      if (/^admin_out_daily(_make|_remove|_on|_last)?$/.test(String(d.action))) return send(outDailyAdmin(d));
       if (d.action === 'admin_timeoff_save') return send(timeOffSave(d, auth.name));
       if (d.action === 'admin_day_role') return send(dayRoleSave(d));
       if (d.action === 'admin_details_save') return send(adminDetailsSave(sh, d, auth.name));
@@ -2887,6 +2887,7 @@ function bankDetails() {
 }
 function saveOfficeSettings(d) {
   const p = props();
+  if (d.aiDailyLimit !== undefined) { const n = Math.round(Number(d.aiDailyLimit)); if (!(n >= 1 && n <= 200)) return { ok: false, message: 'Limit zadań: od 1 do 200 dziennie.' }; p.setProperty('ai_daily_limit', String(n)); }
   if (d.googleReview !== undefined) {
     const u = String(d.googleReview || '').trim();
     if (u && !/^https:\/\/[^\s<>"']{4,300}$/.test(u)) return { ok: false, message: 'The Google review link must start with https://' };
@@ -4541,7 +4542,7 @@ function aiHandoff(fresh) {
 }
 async function aiTeamRequest(env, ctx, origin, d) {
   const reply = o => new Response(JSON.stringify(o), { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, CORS) });
-  const steps = (Array.isArray(d.steps) ? d.steps : []).filter(s => s && AI_AGENTS[s.agent] && s.agent !== 'wiktoria').slice(0, 5);
+  const steps = (Array.isArray(d.steps) ? d.steps : []).filter(s => s && AI_AGENTS[s.agent]).slice(0, 5);
   const name = cleanText(d.name, 80) || 'plan Wiktorii';
   if (!steps.length) return reply({ ok: false, message: 'Brak kroków do zrobienia.' });
   let handoff = '', team = [], done = 0, fail = '';
@@ -4570,12 +4571,18 @@ async function aiTeamRequest(env, ctx, origin, d) {
    Workers only PROPOSE tasks (lines "TASK: agent | mode | field=value; ..."); the owner starts each one with a click.
    Kept in the hidden setting ai_chat (last 150 messages). Its own daily limit: ai_chat_limit, default 60 messages. ---------- */
 const AI_MODEF = {
-  logan: { sector: 'sector town count', park: 'place count', new: 'sector town count', profile: 'comp', backload: 'dest count', companies: '', emails: '', brokers: 'town count', tenders: 'town', prices: 'town dest load', grants: 'town', events: 'town', seo: 'town' },
-  oliwia: { one: 'extra', tpl: 'sector extra', follow: 'sector extra', reply: 'name text extra', quote: 'name text extra', partner: 'name extra', linkedin: 'sector name extra', thanks: 'name extra', winback: 'sector name extra', xmas: 'name text extra', quotewrite: 'name text extra', contract: 'name text extra', payment: 'name text', welcome: 'name extra', official: 'name text', review: 'name text', issue: 'name text extra' },
-  nikodem: { ig: 'topic', fb: 'topic', gbp: 'topic', reel: 'topic', week: 'topic', dotw: 'text', web: 'topic', ads: 'topic', flyer: 'topic', stats: 'text' },
-  maks: { clients: '', ideas: '', plan: '', judge: 'idea', goals: '', office: '', website: 'focus' }
+  wiktoria: { brief: '', weekly: '', backlog: '', month: '', budget: '' },
+  logan: { warm: '', decision: 'comp', builds: 'town', vetting: 'comp', industry: '', sector: 'sector town count', park: 'place count', new: 'sector town count', profile: 'comp', backload: 'dest count', companies: '', emails: '', brokers: 'town count', tenders: 'town', prices: 'town dest load', grants: 'town', events: 'town', seo: 'town' },
+  oliwia: { inbox: 'name text', offer: 'name extra', referral: 'name extra', newsletter: 'text', one: 'extra', tpl: 'sector extra', follow: 'sector extra', reply: 'name text extra', quote: 'name text extra', partner: 'name extra', linkedin: 'sector name extra', thanks: 'name extra', winback: 'sector name extra', xmas: 'name text extra', quotewrite: 'name text extra', contract: 'name text extra', payment: 'name text', welcome: 'name extra', official: 'name text', review: 'name text', issue: 'name text extra' },
+  nikodem: { calendar: '', comments: 'text', gbpfull: '', rivals: '', ig: 'topic', fb: 'topic', gbp: 'topic', reel: 'topic', week: 'topic', dotw: 'text', web: 'topic', ads: 'topic', flyer: 'topic', stats: 'text' },
+  maks: { routes: '', pricing: '', forecast: '', van2: '', monthly: '', clients: '', ideas: '', plan: '', judge: 'idea', goals: '', office: '', website: 'focus' }
 };
 const AI_MODED = {
+  brief: 'morning brief: what to do today and who does what', weekly: 'Friday summary of the week and next week\'s plan', backlog: 'check for backlog: old drafts, missing follow-ups, leads without email', month: 'plan for the month as tasks per worker', budget: 'review AI usage and costs',
+  warm: 'which Outreach companies are warm and the next step for each (reads the list itself)', decision: 'find who decides about deliveries at a company (comp = company)', builds: 'construction projects and developments nearby that will need deliveries', vetting: 'check a company before working for it on credit (comp = company)', industry: 'trade shows and industry events in the next 3 months',
+  inbox: 'reply to an email from a customer (text = their email)', offer: 'tailored offer to one company, using Logan\'s profile of it if there is one (name = company)', referral: 'ask a happy customer for a referral', newsletter: 'monthly newsletter to customers (text = news)',
+  calendar: 'UK dates and occasions to post about in the next 3 months', comments: 'replies to social media comments (text = the comments)', gbpfull: 'all texts for the Google Business Profile', rivals: 'what local couriers publish (internal only)',
+  routes: 'profit by route and customer', pricing: 'are our prices right, cost per mile', forecast: 'forecast for next month', van2: 'when a second van pays off', monthly: 'monthly report for the owners',
   sector: 'find businesses in a sector and town', park: 'find businesses at a business park', new: 'find newly opened businesses', profile: 'research one company before contact', backload: 'find businesses at a delivery destination for a return load', emails: 'find email addresses (and phone, website) for 10 companies on the Outreach list that have no email yet, best-fitting first; it reads the list itself and writes what it finds straight into Outreach. No fields needed: run it several times to cover the list', companies: 'check 10 businesses on Companies House (status, Ltd, number, director); it reads the lists itself: first the office\'s own leads, then companies from the Outreach list not checked yet, and writes the result into each company\'s Outreach note. No fields needed: run it several times to cover the whole list', brokers: 'find courier brokers that use subcontractors', tenders: 'find open courier tenders', prices: 'research market prices for a route', grants: 'find grants and support', events: 'find networking events', seo: 'find business directories and search phrases',
   one: 'a personal first email to each company found by Logan in an earlier step of the same team plan (only inside a team plan, after logan sector, park, new or backload)',
   tpl: 'first-contact email template for a sector', follow: 'follow-up email template for a sector', reply: 'reply to an email from a company (text = their email)', quote: 'follow-up after a price quote (text = quote details)', partner: 'email offering us as a subcontractor to a broker', linkedin: 'LinkedIn messages for a sector', thanks: 'thank-you email asking for a Google review', winback: 'email to win back a past customer', xmas: 'Christmas email (text = holiday hours)', quotewrite: 'price quote email (text = route, load, date, price)', contract: 'offer of regular work', payment: '3 payment reminders (text = invoice no, amount, due date)', welcome: 'welcome email for a new customer', official: 'explain an official letter and reply (text = the letter)', review: 'reply to a Google review (text = the review)', issue: 'message about a problem (text = what happened)',
@@ -4583,7 +4590,7 @@ const AI_MODED = {
   clients: 'analyse our customers and jobs', ideas: '8 growth ideas', plan: '90-day plan', judge: 'assess an idea (idea = the idea)', goals: 'this week\'s goals for Patryk and Paweł', office: 'review what the AI office has done', website: 'audit the whole website (focus = what to look at)'
 };
 const AI_PEOPLE = {
-  wiktoria: 'Wiktoria, the office manager. You plan the work and hand it out to the team: Logan (research and finding businesses), Oliwia (emails and messages), Nikodem (marketing and graphics) and Maks (customer analysis and growth). When the owner asks for something, decide who should do it, explain the plan in a few sentences and propose the tasks',
+  wiktoria: 'Wiktoria, the office manager. You can also do your own tasks (morning brief, weekly summary, backlog check, month plan, AI budget). You plan the work and hand it out to the team: Logan (research and finding businesses), Oliwia (emails and messages), Nikodem (marketing and graphics) and Maks (customer analysis and growth). When the owner asks for something, decide who should do it, explain the plan in a few sentences and propose the tasks',
   logan: 'Logan, the researcher who finds new business customers and information on the internet',
   oliwia: 'Oliwia, who writes emails and messages in English for the company and prepares the daily Outreach pack',
   nikodem: 'Nikodem, who does marketing: posts with graphics, website texts, ads and leaflets',
@@ -4662,10 +4669,16 @@ function outDailyEligible(all, skip) {
   return all.filter(o => o.status === 'todo' && !o.emailedAt && o.ltd && validEmail(o.email) && skip.indexOf(o.id) < 0 && !/\[CH [^\]]*(dissolved|liquidation|not found|nie znaleziono)/i.test(o.note))
     .sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)));
 }
+function outDailyFollow(all, removed) {   // first follow-up 7 days after the first email; a last, short one 7 days after that
+  const old = (d0, days) => d0 && Date.now() - new Date(d0).getTime() >= days * 864e5;
+  const ok = o => o.ltd && validEmail(o.email) && removed.indexOf(o.id) < 0 && !/\[CH [^\]]*(dissolved|liquidation)/i.test(o.note);
+  return { f1: all.filter(o => ok(o) && o.status === 'emailed' && old(o.emailedAt, 7)).slice(0, 10).map(o => o.id),
+           f2: all.filter(o => ok(o) && o.status === 'followup' && old(o.followupAt, 7) && !/\[Ostatni mail/.test(o.note)).slice(0, 10).map(o => o.id) };
+}
 function outDailyMake() {
   const cur = outDailyGet(), removed = (cur && cur.removed) || [];
-  const all = allOutreach(), free = outDailyEligible(all, removed);
-  const pack = { date: outDailyToday(), ids: free.slice(0, 10).map(o => o.id), removed: removed.slice(-500) };
+  const all = allOutreach(), free = outDailyEligible(all, removed), fu = outDailyFollow(all, removed);
+  const pack = { date: outDailyToday(), ids: free.slice(0, 10).map(o => o.id), f1: fu.f1, f2: fu.f2, removed: removed.slice(-500) };
   props().setProperty('out_daily', JSON.stringify(pack));
   return { pack: pack, left: free.length - pack.ids.length };
 }
@@ -4678,13 +4691,18 @@ function outDailyState() {
   const p = outDailyGet(), all = allOutreach(), on = props().getProperty('out_daily_off') !== '1';
   const removed = (p && p.removed) || [], left = outDailyEligible(all, removed.concat(p && p.date === outDailyToday() ? p.ids : [])).length;
   if (!p || p.date !== outDailyToday()) return { ok: true, on: on, pack: null, left: left };
-  return { ok: true, on: on, left: left, pack: { date: p.date, items: p.ids.map(id => all.find(o => o.id === id)).filter(Boolean) } };
+  const pick = ids => (ids || []).map(id => all.find(o => o.id === id)).filter(Boolean);
+  return { ok: true, on: on, left: left, pack: { date: p.date, items: pick(p.ids), follow1: pick(p.f1), follow2: pick(p.f2) } };
 }
 function outDailyAdmin(d) {
   if (d.action === 'admin_out_daily_make') outDailyMake();
   else if (d.action === 'admin_out_daily_remove') {
     const p = outDailyGet(), id = cleanText(d.id, 20);
-    if (p && id) { p.ids = p.ids.filter(x => x !== id); if (p.removed.indexOf(id) < 0) p.removed.push(id); props().setProperty('out_daily', JSON.stringify(p)); }
+    if (p && id) { p.ids = p.ids.filter(x => x !== id); p.f1 = (p.f1 || []).filter(x => x !== id); p.f2 = (p.f2 || []).filter(x => x !== id); if (p.removed.indexOf(id) < 0) p.removed.push(id); props().setProperty('out_daily', JSON.stringify(p)); }
+  }
+  else if (d.action === 'admin_out_daily_last') {   // mark the companies that got the last follow-up, so they are not chased again
+    const ids = (Array.isArray(d.ids) ? d.ids : []).map(String), sh = outreachSheet(), rows = sh.getDataRange().getValues(), tag = '[Ostatni mail ' + Utilities.formatDate(new Date(), 'Europe/London', 'dd.MM') + ']';
+    for (let i = 1; i < rows.length; i++) if (ids.indexOf(String(rows[i][0])) >= 0) { const n0 = String(rows[i][11] || ''); if (!/\[Ostatni mail/.test(n0)) sh.getRange(i + 1, 12).setValue(safeCell((tag + ' ' + n0).trim().slice(0, 500))); }
   }
   else if (d.action === 'admin_out_daily_on') { if (d.on) props().deleteProperty('out_daily_off'); else props().setProperty('out_daily_off', '1'); }
   return outDailyState();
@@ -4693,7 +4711,8 @@ function outDailyCron() {   // called by the hourly Cron Trigger
   if (props().getProperty('out_daily_off') === '1') return null;
   if (!outDailyDue() || Utilities.formatDate(new Date(), 'Europe/London', 'HH') > '10') return null;
   const r = outDailyMake();
-  if (r.pack.ids.length) notifyPhones('📬 Oliwia: ' + r.pack.ids.length + ' maili do firm czeka na wysłanie (panel → Outreach → Paczka na dziś).' + (r.left < 20 ? ' Na liście zostało już tylko ' + r.left + ' firm do pierwszego maila.' : ''));
+  const fuN = (r.pack.f1 || []).length + (r.pack.f2 || []).length;
+  if (r.pack.ids.length || fuN) notifyPhones('📬 Oliwia: ' + r.pack.ids.length + ' nowych maili' + (fuN ? ' i ' + fuN + ' follow-upów' : '') + ' czeka na wysłanie (panel → Outreach → Paczka na dziś).' + (r.left < 20 ? ' Na liście zostało już tylko ' + r.left + ' firm do pierwszego maila.' : ''));
   else notifyPhones('📬 Oliwia: brak firm do pierwszego maila na liście Outreach. Dodaj nowe firmy (np. od Logana).');
   return r.pack.ids.length;
 }
@@ -5260,7 +5279,7 @@ async function handleImport(env, body) {
    request queue, so the website and the drivers' app never wait for it.
    Sheet "AiOffice": ID | Agent | Kind | Status | Title | Data (JSON) | Added | Updated | By       (status: wait | ok) */
 const AI_SHEET = 'AiOffice';
-const AI_AGENTS = { logan: 'Logan', oliwia: 'Oliwia', nikodem: 'Nikodem', maks: 'Maks' };
+const AI_AGENTS = { logan: 'Logan', oliwia: 'Oliwia', nikodem: 'Nikodem', maks: 'Maks', wiktoria: 'Wiktoria' };
 const AI_FACTS = 'PRJ Logistics Ltd: same-day van courier based in Reading and Wokingham (Berkshire, UK). We collect locally (Reading, Wokingham, Bracknell, Newbury, Maidenhead, Ascot and nearby) and deliver anywhere in the UK the same day. One van, one load, driven straight there with no stops in between. Photo of the load at collection and signed proof of delivery. One clear price before booking, no hidden extras; not VAT registered, so no VAT is added. Goods in transit and public liability insurance. Carries parcels, documents, urgent spare parts, boxes, stock and pallets up to 1,100 kg, trade materials, tools, site deliveries (kitchens, joinery, solar, office equipment). Agreed rates and invoice terms for regular business customers. Real people to call, not a call centre. Phones 07749 818335 and 07598 888192, www.prjlogistics.co.uk, contact@prjlogistics.co.uk.';
 function aiSheet() {
   const ss = SpreadsheetApp.getActive();
@@ -5325,7 +5344,7 @@ function aiSnapshot() {
       const biz = invoiceBusiness(r), name = biz ? (String(r[28] || '').trim() || String(r[11] || '').trim() || 'Business (no name)') : 'Private customers';
       const c = cust[name] = cust[name] || { jobs: 0, money: 0, first: day, last: day, towns: {}, type: biz ? 'business' : 'private' };
       c.jobs++; c.money += v; if (day < c.first) c.first = day; if (day > c.last) c.last = day;
-      const rt = (areaOf(r[8]) || '?') + ' -> ' + (areaOf(r[9]) || '?'); routes[rt] = (routes[rt] || 0) + 1; c.towns[areaOf(r[9]) || '?'] = 1;
+      const rt = (areaOf(r[8]) || '?') + ' -> ' + (areaOf(r[9]) || '?'), ro = routes[rt] = routes[rt] || { n: 0, money: 0, miles: 0 }; ro.n++; ro.money += v; ro.miles += Number(r[16]) || 0; c.towns[areaOf(r[9]) || '?'] = 1;
       const w = DOW[new Date(day + 'T12:00:00Z').getUTCDay()]; dows[w] = (dows[w] || 0) + 1;
     }
   } catch (e) {}
@@ -5343,7 +5362,8 @@ function aiSnapshot() {
   const cl = Object.keys(cust).map(k => Object.assign({ name: k }, cust[k])).sort((a, b) => b.money - a.money);
   lines.push('Customers (' + cl.length + '), by money (name | type | jobs | £ | first | last | delivery towns):');
   cl.slice(0, 60).forEach(c => lines.push('  ' + c.name + ' | ' + c.type + ' | ' + c.jobs + ' | £' + r2(c.money) + ' | ' + c.first + ' | ' + c.last + ' | ' + Object.keys(c.towns).slice(0, 6).join(', ')));
-  lines.push('Top routes: ' + Object.keys(routes).sort((a, b) => routes[b] - routes[a]).slice(0, 15).map(k => k + ' (' + routes[k] + ')').join('; '));
+  lines.push('Top routes (jobs, £, miles): ' + Object.keys(routes).sort((a, b) => routes[b].n - routes[a].n).slice(0, 20).map(k => k + ' (' + routes[k].n + ' jobs, £' + r2(routes[k].money) + ', ' + Math.round(routes[k].miles) + ' mi)').join('; '));
+  { let mi = 0, mo2 = 0; Object.keys(routes).forEach(k => { mi += routes[k].miles; mo2 += routes[k].money; }); lines.push('Own jobs total: £' + r2(mo2) + ', ' + Math.round(mi) + ' miles' + (mi ? ', £' + r2(mo2 / mi) + ' per mile' : '')); }
   lines.push('Jobs by weekday: ' + DOW.map(d => d + ' ' + (dows[d] || 0)).join(', '));
   lines.push('Spending by category (12 months): ' + Object.keys(spendCat).map(k => k + ' £' + r2(spendCat[k])).join(', '));
   try { const open = invoiceRows().filter(v => !v.status); lines.push('Unpaid invoices: ' + open.length + ', total £' + r2(open.reduce((t, v) => t + priceNum(v.total), 0)) + (open.length ? ', oldest from ' + open.map(v => v.created.slice(0, 10)).sort()[0] : '')); } catch (e) {}
@@ -5382,7 +5402,25 @@ function aiPrepare(d) {
   const skip = '\nSkip these, already on our lists: ' + (known.slice(0, 300).join('; ') || 'none') + '.';
   const leads = (sec, tw, lab, prompt) => { search = true; out = 'leads'; meta.sector = sec; meta.town = tw; label = lab; user = prompt + ' ' + AI_LRULES + skip + AI_LEADJSON(sec); };
   const research = (tag, lab, prompt, web) => { search = !!web; out = 'research'; meta.tag = tag; label = lab; user = prompt; };
-  if (agent === 'logan') {
+  if (agent === 'wiktoria') {   // the office manager: briefs, reviews and plans from the office's own state
+    const now = Date.now(), wait = items.filter(i => i.status === 'wait' && i.kind !== 'report');
+    const age = i => Math.round((now - new Date(i.at).getTime()) / 864e5);
+    let usage = []; for (let k = 0; k < 30; k++) { const day = Utilities.formatDate(new Date(now - k * 864e5), 'Europe/London', 'yyyy-MM-dd'); try { const u = JSON.parse(props().getProperty('ai_u_' + day) || 'null'); if (u) usage.push(day + ': ' + u.t + ' tasks, ' + Math.round(u.tok / 1000) + 'k tokens, ' + u.s + ' searches'); } catch (e) {} }
+    let outr = ''; try { const o = allOutreach(), st = {}; o.forEach(x => { st[x.status] = (st[x.status] || 0) + 1; });
+      const late = o.filter(x => x.status === 'emailed' && x.emailedAt && now - new Date(x.emailedAt).getTime() > 7 * 864e5).length;
+      outr = 'Outreach: ' + o.length + ' companies (' + Object.keys(st).map(k => k + ' ' + st[k]).join(', ') + '); emailed over 7 days ago with no follow-up yet: ' + late + '; never-emailed Ltd with email: ' + outDailyEligible(o, []).length + '.'; } catch (e) {}
+    let pack = ''; try { const p0 = outDailyGet(); pack = p0 && p0.date === outDailyToday() ? 'Today\'s email pack: ' + p0.ids.length + ' companies.' : 'No email pack today yet.'; } catch (e) {}
+    const head = 'Today is ' + today + '. Owners: Patryk and Paweł (they also drive). Where the business is (owner\'s words): ' + (props().getProperty('ai_situation') || '(not written)') +
+      '\nWaiting for the owner\'s yes/no: ' + wait.length + (wait.length ? ' (' + wait.map(i => (AI_AGENTS[i.agent] || i.agent) + ': ' + i.title + ' [' + age(i) + ' days]').slice(0, 40).join('; ') + ')' : '') +
+      '\n' + outr + ' ' + pack + '\nAI office: ' + aiOfficeStats(items) + '\nAI usage, last 30 days: ' + (usage.join('; ') || 'none recorded yet') + '\nBusiness numbers:\n' + aiSnapshot().slice(0, 6000) + '\n\nThe team: Logan (research), Oliwia (emails), Nikodem (marketing), Maks (analysis).\n\n';
+    const W = { brief: ['Odprawa', 'odprawa poranna', 'Write today\'s short morning brief in Polish: the 3 most important things to do today and why, what each worker should do (name the exact task), what is waiting for the owner\'s yes/no and is getting old, and one quick win.'],
+      weekly: ['Podsumowanie tygodnia', 'podsumowanie tygodnia', 'Write the Friday summary of this week in Polish: what the office did, what brought results (replies, customers, money if visible), what did not, and the plan for next week with tasks per worker.'],
+      backlog: ['Zaległości', 'kontrola zaległości', 'Check for backlog in Polish: drafts waiting too long, companies emailed with no follow-up, leads without email, tasks that failed. For each, what to do and who does it.'],
+      month: ['Plan miesiąca', 'plan miesiąca', 'Turn the goals into a plan for the coming month in Polish: 2-3 measurable goals, then week by week the exact tasks for Logan, Oliwia, Nikodem and Maks and what the owners do themselves.'],
+      budget: ['Budżet AI', 'budżet AI', 'Review the AI usage above in Polish: which tasks use the most, what is worth it and what is not, and how to save money without losing results (for example fewer web searches, which tasks to run less often). Give a sensible daily and monthly limit.'] };
+    const x = W[mode || 'brief']; if (!x) return { ok: false, message: 'Nieznane zadanie.' };
+    research(x[0], x[1], head + x[2] + ' Be practical; only use numbers given above.' + AI_ONEJSON, 0);
+  } else if (agent === 'logan') {
     const place = cleanText(t.place, 80), comp = cleanText(t.comp, 120), dest = cleanText(t.dest, 60), load = cleanText(t.load, 120);
     if (!mode || mode === 'sector') leads(sector, town, sector + ', ' + town, 'Find up to ' + n + ' REAL businesses in the "' + sector + '" sector in or near ' + town + ', Berkshire/UK, that are likely to need same-day van deliveries (to customers, sites or suppliers). In "why" (Polish) say why they would use a same-day courier.');
     else if (mode === 'park') { const e = need(place, 'Wpisz park biznesowy albo strefę.'); if (e) return e; leads('business park: ' + place, place, place, 'List up to ' + n + ' REAL businesses with offices, units or warehouses at ' + place + ' (Berkshire/UK) that are likely to need same-day van deliveries. In "why" (Polish) say why.'); }
@@ -5412,12 +5450,20 @@ function aiPrepare(d) {
     else if (mode === 'grants') research('Dotacje i wsparcie', 'dotacje', 'Find grants, funding and free support available as of ' + today + ' to a small van courier business (limited company, 2 directors) in ' + town + ', Berkshire: growth hub programmes, council business support, electric van and chargepoint grants, free training, start-up loans. Only real schemes that are currently open. In "body" (Polish): what it is, who qualifies, how much, deadline, how to apply.' + AI_RESJSON, 1);
     else if (mode === 'events') research('Wydarzenie', 'spotkania', 'Find business networking events, chamber of commerce meetings, business breakfasts and trade shows in or near ' + town + ', Berkshire, in the 8 weeks after ' + today + ', where we could meet local business owners. Only real events with a date. In "body" (Polish): date, time, place, price if given, who goes there.' + AI_RESJSON, 1);
     else if (mode === 'seo') research('Widoczność w Google', 'katalogi i słowa', 'For a same-day courier in ' + town + ', Berkshire: 1) list 10-15 free or important UK business directories and local listing sites where we should add the business, with URLs; 2) list 15 search phrases local customers are likely to use (e.g. "same day courier ' + town + '") and which page of our website should target each. Base it on what you find. One item, "body" in Polish with two sections.' + AI_RESJSON, 1);
+    else if (mode === 'warm') { let o = []; try { o = allOutreach(); } catch (e) {}
+      research('Ciepłe firmy', 'ciepłe firmy z Outreach', 'Here is our Outreach list (name | sector | status | first email | follow-up | note):\n' + o.slice(0, 250).map(x => x.name + ' | ' + (x.sector || '') + ' | ' + x.status + ' | ' + String(x.emailedAt || '').slice(0, 10) + ' | ' + String(x.followupAt || '').slice(0, 10) + ' | ' + String(x.note || '').slice(0, 120)).join('\n') +
+        '\nToday is ' + today + '. In Polish: which companies are "warm" (replied, asked something, follow-up due, good fit), ordered by chance of becoming customers, with the next step for each (call, follow-up email by Oliwia, offer) and who does it. Also list the ones to stop chasing. You cannot read the mailbox: say so if replies are not marked in the list.' + AI_ONEJSON, 0); }
+    else if (mode === 'decision') { const e = need(comp, 'Wpisz nazwę firmy.'); if (e) return e; research('Osoba decyzyjna', comp, 'For the UK company "' + comp + '" (near Reading, Berkshire) find who is likely to decide about deliveries and couriers: job titles (operations, logistics, office or purchasing manager, owner), and a person\'s name ONLY if it is published on the company\'s own website, its LinkedIn company page or Companies House (directors). Give the best public way to reach them (generic email, phone, contact form). Never guess personal emails.' + AI_RESJSON, 1); }
+    else if (mode === 'builds') research('Inwestycja w okolicy', 'budowy i inwestycje', 'Find construction projects, new developments, fit-outs and business park expansions in or near ' + town + ', Berkshire, started or planned around ' + today + ' (planning news, local news, council pages). For each: what, where, who builds it (main contractor if named), and which companies there might need same-day deliveries of materials or kit. Only real projects with a source.' + AI_RESJSON, 1);
+    else if (mode === 'vetting') { const e = need(comp, 'Wpisz nazwę firmy.'); if (e) return e; research('Sprawdzenie firmy', comp, 'Check the UK company "' + comp + '" before we work for it on credit: Companies House status, age, filed accounts and any overdue filings, insolvency notices (The Gazette), County Court Judgments if publicly reported, and customer or supplier reviews. In "body" (Polish) give a clear risk level (niskie, średnie, wysokie) and whether to ask for payment up front.' + AI_RESJSON, 1); }
+    else if (mode === 'industry') research('Wydarzenie branżowe', 'wydarzenia branżowe', 'Find trade shows, industry events and business expos in Berkshire, the Thames Valley and nearby (Reading, Newbury, Bracknell, Slough, Oxford, Basingstoke, London ExCeL / Olympia if relevant to trades) in the 3 months after ' + today + ' where companies that need couriers (trades, manufacturing, construction, events, e-commerce) exhibit or attend. Only real events with dates. In "body" (Polish): date, place, who exhibits, price to attend, and why it is worth going.' + AI_RESJSON, 1);
     else return { ok: false, message: 'Nieznane zadanie.' };
   } else if (agent === 'oliwia') {
     out = 'emails';
     const rules = 'Write in natural British English, warm and professional, no exaggeration, no invented numbers, clients or testimonials. Do not mention other courier companies. Do not add a signature or footer (our system adds them); end with "Kind regards,". Make it clear they can simply reply or call 07749 818335.';
     const plain = 'Write in natural British English, no invented facts, numbers, clients or testimonials. Do not mention other courier companies.';
     const J1 = '\nReply with ONLY JSON: {"subject":"","body":"","note":"one short Polish sentence for the owner: what this is and what to do next"}';
+    const prof = name ? ((items.filter(i => i.kind === 'research' && /Profil firmy/.test(i.data.tag || '') && aiNorm(i.title).indexOf(aiNorm(name).slice(0, 8)) >= 0).slice(-1)[0] || { data: {} }).data.body || '') : '';
     const T = {
       tpl: ['Szablon', 'Write ONE first-contact email template (under 170 words) for businesses in the "' + sector + '" sector, focused on what they typically need moved and why same-day matters to them. Use {company} for the company name and {me} for the sender\'s first name (e.g. "My name is {me}, one of the directors of PRJ Logistics").'],
       follow: ['Follow-up', 'Write ONE short polite follow-up email (under 90 words) for businesses in the "' + sector + '" sector who got our first email a week ago and did not reply; refer back to it. Use {company} and {me}.'],
@@ -5430,6 +5476,10 @@ function aiPrepare(d) {
       xmas: ['Święta', 'Write a warm Christmas and New Year email to our business customers' + (name ? ' (to ' + name + ')' : '') + ', thanking them for working with us this year.' + (text ? ' Include our holiday hours, translated into English: ' + text + '.' : ' Do not state any holiday hours.') + ' Under 130 words. Use {company} for the company name.'],
       review: ['Opinia Google', 'Write our public reply to this Google review' + (name ? ' from ' + name : '') + ':\n"""' + text + '"""\nThank them by first name if given. Positive: short and warm (under 60 words). Negative: calm, no excuses or arguing, sorry for their experience, invite them to contact us at contact@prjlogistics.co.uk or 07749 818335 to put it right (under 90 words). Never reveal job details or personal data. Put "Reply to review" in "subject".', 1, 1],
       issue: ['Trudna sytuacja', 'Write a message to ' + (name || 'the customer') + ' about this situation: ' + text + '. Be honest, calm and specific; say what we are doing and when they will hear from us next; apologise once without over-apologising; blame no one. Under 120 words.', 1],
+      inbox: ['Odpowiedź klientowi', 'A customer or company wrote to us' + (name ? ' (' + name + ')' : '') + ':\n"""' + text + '"""\nWrite our reply: answer their questions clearly; if they want a price, ask only for what is missing (postcodes, size and weight, timing) and never guess a price; if it is a complaint, be calm and say what we will do. In "note" (Polish) say what they want and what the owner should check before sending.', 1],
+      offer: ['Oferta dla firmy', 'Write a tailored offer email to ' + (name || 'the company') + ' based on what we know about them' + (prof ? ':\n"""' + prof.slice(0, 4000) + '"""\n' : ' (no profile yet: keep it general for their sector). ') + 'Mention what they probably send and how a same-day dedicated van helps them, suggest a first job or a trial, and offer agreed rates for regular work. No prices. Under 170 words. Use {me} for the sender\'s first name.'],
+      referral: ['Polecenie', 'Write a short, warm email to ' + (name || 'a happy regular customer') + ' thanking them for their work with us and asking if they know another business that could use a reliable same-day courier. Make it easy (just reply with a name or forward this email). No pressure, no incentives unless the notes say so. Under 110 words.'],
+      newsletter: ['Newsletter', 'Write a short monthly email newsletter for our business customers' + (text ? ' with this news from the owner: ' + text : '') + '. Today is ' + today + '. 3 short sections: one useful tip about sending goods (packing, timing, paperwork), one thing about us (only from the owner\'s news or our standard facts, never invented), and the seasonal reminder (for example holiday cut-off times only if given). Friendly, under 230 words. Use {company} for the company name.'],
       quotewrite: ['Wycena', 'Write a professional price quote email to ' + (name || 'the customer') + ' for this job: ' + text + '. Show the price exactly as given (we are not VAT registered, so no VAT is added), what is included (dedicated van, direct, photo at collection, signed proof of delivery, insurance), what could change it (waiting over 30 minutes, extra stops, changes to the load), and how to book. If no price is given, do not invent one: ask for the missing details instead.', 1],
       contract: ['Stała współpraca', 'Write a proposal email to ' + (name || 'a business customer') + ' for regular work with us' + (text ? ' (' + text + ')' : '') + ': agreed rates per route or per hour, one monthly invoice, priority booking, one contact person, photo and signed proof of delivery. Do not state actual prices; offer to send a rate card after a short call. Under 170 words. Use {me} for the sender\'s first name.'],
       payment: ['Płatność', 'Write 3 payment reminder emails to ' + (name || 'the customer') + ' for this unpaid invoice: ' + text + '. 1) friendly reminder, 2) firm reminder a week later, 3) final notice a week after that, saying that under the Late Payment of Commercial Debts (Interest) Act 1998 we may add statutory interest and compensation if it stays unpaid. Polite and clear, no other threats. Each under 120 words.', 1, 0, '\nReply with ONLY a JSON array of 3 objects: [{"subject":"","body":"","note":"Polish: when to send this one"}]'],
@@ -5451,7 +5501,15 @@ function aiPrepare(d) {
     }
   } else if (agent === 'nikodem') {
     const topic = cleanText(t.topic, 150);
-    if (mode === 'stats') {
+    if (['calendar', 'comments', 'gbpfull', 'rivals'].indexOf(mode) >= 0) {
+      if (mode === 'comments' && !text) return { ok: false, message: 'Nikodem: wklej komentarze albo wiadomości.' };
+      const R = { calendar: ['Kalendarz okazji', 'kalendarz na kwartał', 'List UK dates and occasions for the 3 months after ' + today + ' that a local B2B courier can post about (bank holidays, business deadlines like tax year end, trade and seasonal peaks, awareness days that fit). For each: date, idea for a post and a short English caption draft. In Polish except the captions.', 0],
+        comments: ['Odpowiedzi na komentarze', 'odpowiedzi na komentarze', 'Here are comments or messages from our Facebook / Instagram:\n"""' + text + '"""\nWrite a reply to each in English (short, friendly, professional, no personal data, move price questions to a private message or a call). Before each reply quote the first words of the comment. Add a Polish note if any of them needs the owner\'s attention.', 0],
+        gbpfull: ['Google Business', 'teksty Google Business', 'Write the full set of texts for our Google Business Profile in English: the business description (max 750 characters), a list of services with a 1-2 sentence description each (same-day courier, pallet delivery, site delivery, document courier, regular runs, return loads), 8 questions and answers customers ask, and 3 update posts. Use only our facts. Add short Polish notes where to paste each part.', 0],
+        rivals: ['Przegląd konkurencji', 'przegląd konkurencji', 'Look at what local same-day and van couriers around Reading, Wokingham and Bracknell publish online (websites, Google Business posts, social media): what they promise, how they show prices, what proof they use, what content they post. In Polish: what they do well, where we are better, and 5 ideas for our own marketing. INTERNAL ONLY: we never name or mention other companies in our own posts.', 1] }[mode];
+      research(R[0], R[1], R[2] + AI_ONEJSON, R[3]);
+    } else if (mode === 'stats') {
+
       if (!text) return { ok: false, message: 'Nikodem: wklej statystyki.' };
       research('Analiza wyników', 'analiza wyników', 'The owner pasted these social media or Google statistics:\n"""' + text + '"""\nAnalyse them in Polish: what works, what does not, and 3-5 concrete steps for the coming month. Do not invent numbers that are not in the data.' + AI_ONEJSON, 0);
     } else {
@@ -5459,10 +5517,12 @@ function aiPrepare(d) {
       const what = { ig: 'one Instagram post (caption + 5-10 hashtags)', fb: 'one Facebook page post', gbp: 'one Google Business Profile update (under 1,200 characters, with a call to action)', reel: 'one Instagram/Facebook Reels idea: hook for the first 2 seconds, 4-6 shots, on-screen text, caption', week: 'a 5-post plan for the coming week across Instagram, Facebook and Google Business, each with day, platform, idea and full caption',
         dotw: 'one "Delivery of the week" post for Instagram and Facebook based on this real job (never mention customer names, addresses or label details): ' + text,
         web: 'one website page for prjlogistics.co.uk to rank in Google for a local search such as "same day courier Reading" or a route such as "same-day courier Reading to London" (600-900 words, headings marked with "## ", and at the top a meta title under 60 characters and a meta description under 155 characters); use "Website" as the platform',
+        photo: 'one Instagram and Facebook post built around the attached photo from our work (describe only what is visible; never read out shipping labels, addresses, number plates or faces)' + (text ? '. The owner says about it: ' + text : ''),
         ads: 'ad copy for Google Ads (5 headlines of max 30 characters, 3 descriptions of max 90 characters, 10 keywords) and one Facebook ad (primary text and headline); in "note" explain in Polish who and which areas to target and a sensible starter daily budget for a small local business; use "Ads" as the platform',
         flyer: 'the copy for an A5 leaflet to leave at business parks and trade counters (front: headline, 3 benefits, call to action; back: services, how to book, contact) plus the text for a business card; use "Leaflet" as the platform' };
       const k = what[mode] ? mode : 'ig'; out = 'posts'; meta.kind = k;
-      label = { ig: 'post Instagram', fb: 'post Facebook', gbp: 'wpis Google', reel: 'pomysł na Reels', week: 'plan tygodnia', dotw: 'dostawa tygodnia', web: 'tekst na stronę', ads: 'reklamy', flyer: 'ulotka' }[k] + (topic ? ': ' + topic : '');
+      if (k === 'photo') { const img = String(t.image || ''); if (!/^[A-Za-z0-9+/=]{100,1800000}$/.test(img)) return { ok: false, message: 'Nikodem: wybierz zdjęcie.' }; meta.images = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }]; }
+      label = { photo: 'post ze zdjęcia', ig: 'post Instagram', fb: 'post Facebook', gbp: 'wpis Google', reel: 'pomysł na Reels', week: 'plan tygodnia', dotw: 'dostawa tygodnia', web: 'tekst na stronę', ads: 'reklamy', flyer: 'ulotka' }[k] + (topic ? ': ' + topic : '');
       user = 'Prepare ' + what[k] + (topic ? ' about: ' + topic : '') + '. Today is ' + today + '; use the season if it fits. Audience: mainly local businesses, also private customers. Posts in English, short, confident, local (Reading, Wokingham, Berkshire). Never name other companies or brands, never invent statistics, prices, reviews or customers, never use customer names or addresses. For each post also write the text for its graphic on our branded navy and green template; every text in "graphic" MUST be in English. Explain the idea to the owner in Polish in "note".' +
         '\nReply with ONLY a JSON array of posts: [{"platform":"Instagram","day":"","title":"short Polish title","text":"the full post text ready to paste","visual":"Polish description of the photo or graphic","note":"Polish: why this works","graphic":{"headline":"max 6 words","sub":"max 14 words","badge":"1-2 words","template":"bold or split or list","icon":"van or clock or box or pallet or doc or pin or check or tree","bullets":["up to 3 short points"]}}]';
     }
@@ -5482,15 +5542,24 @@ function aiPrepare(d) {
       if (!site.text) return { ok: false, message: 'Maks nie mógł wczytać strony prjlogistics.co.uk. Spróbuj za chwilę.' };
       research('Analiza strony', 'analiza strony (' + site.pages + ' podstron)', head + 'Here is the text of every page of our public website prjlogistics.co.uk (from its sitemap):\n"""\n' + site.text + '\n"""\n' + (focus ? 'The owner especially wants to know: ' + focus + '\n' : '') +
         'Audit the website in Polish as a growth adviser, aiming to win more business customers: 1) first impression: is it clear in 5 seconds what we do, for whom and how to book; 2) what business buyers look for that is missing or weak (how pricing works, insurance, account and invoice terms, response time, proof such as reviews, photos and examples); 3) page by page: weak titles or meta descriptions, thin or repeated pages, missing or weak calls to action, images without alt text; 4) local search: which town, route, industry and service pages to add or improve, based on our real customers and routes above; 5) problems you can see from the text; 6) the 10 best actions ordered by impact against effort, saying for each who should do it (Nikodem for web text, Oliwia, Logan, or the owners) and quoting the exact page URL.' + honest + AI_ONEJSON, 0); }
+    else if (['routes', 'pricing', 'forecast', 'van2', 'monthly'].indexOf(mode) >= 0) {
+      const M = { routes: ['Rentowność tras', 'rentowność tras', 'Work out in Polish which routes, customers and job types earn the most and the least, using price, miles and our spending (fuel, van costs) from the data: estimated £ per mile and £ per job after costs. Say which to grow, which to price up, and which to drop.'],
+        pricing: ['Ceny', 'analiza cen', 'Check our prices in Polish: our cost per mile from the spending and miles in the data, our average £ per mile and per job, and whether we are too cheap. Suggest a simple price structure (minimum charge, per mile, waiting time, out of hours, pallets) that keeps us competitive and profitable. Use current UK market information where it helps.'],
+        forecast: ['Prognoza', 'prognoza na miesiąc', 'Forecast next month in Polish from the monthly history: expected jobs and money (low, likely, high), the season effect, and what would move it up (concrete tasks). Explain how you got the numbers.'],
+        van2: ['Drugi van', 'drugi van: próg opłacalności', 'Work out in Polish when a second van pays off: monthly costs of a second van (lease or loan, insurance, fuel, maintenance) using current UK figures you can find, either with a self-employed driver or one of the owners, and how many jobs a week at our average price it needs to break even and to be worth the risk. Compare with our current volume.'],
+        monthly: ['Raport miesięczny', 'raport miesięczny', 'Write the monthly report for Patryk and Paweł in Polish: last full month vs the month before (jobs, money, average job, top customers, new and lost customers, spending, unpaid invoices, Outreach progress, reviews), what went well, what to fix, and 3 goals for this month.'] }[mode];
+      research(M[0], M[1], head + M[2] + honest + AI_ONEJSON, mode === 'pricing' || mode === 'van2' ? 1 : 0);
+    }
     else if (mode === 'office') research('Ocena pracy biura', 'ocena biura', head + 'Look at what our AI office has done so far. In Polish: which sectors and tasks look most promising given our real customers, what is stuck, what to do more and less of, and the next 5 tasks to give Logan, Oliwia and Nikodem.' + honest + AI_ONEJSON, 0);
     else return { ok: false, message: 'Nieznane zadanie.' };
   }
   props().setProperty(aiToday(), String(used + 1));
-  const role = { logan: 'You are Logan, lead researcher', oliwia: 'You are Oliwia, who writes emails and messages', nikodem: 'You are Nikodem, marketing', maks: 'You are Maks, business analyst and growth adviser' }[agent];
+  const role = { wiktoria: 'You are Wiktoria, the office manager who plans and checks the work', logan: 'You are Logan, lead researcher', oliwia: 'You are Oliwia, who writes emails and messages', nikodem: 'You are Nikodem, marketing', maks: 'You are Maks, business analyst and growth adviser' }[agent];
   const handoff = String(t.handoff || '').trim();
   if (handoff) user = 'This is one step of a team task. Work done by your teammates in the earlier steps (use it as your input; if it lists companies or customers, work on those):\n"""' + handoff.slice(-9000) + '\n"""\n\n' + user;
   const format = user.indexOf(AI_ONEJSON) >= 0 ? 'text' : 'json';
-  return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, out: out, format: format, search: search, system: role + ' for this courier company:\n' + AI_FACTS + (format === 'text' ? '\nAnswer in the plain-text format asked for.' : '\nAnswer with the JSON asked for and nothing else.'), user: user };
+  const images = meta.images; delete meta.images;
+  return { ok: true, agent: agent, by: auth.name, label: label, meta: meta, out: out, format: format, search: search, images: images, system: role + ' for this courier company:\n' + AI_FACTS + (format === 'text' ? '\nAnswer in the plain-text format asked for.' : '\nAnswer with the JSON asked for and nothing else.'), user: user };
 }
 /* JSON out of a model's reply: the whole reply, a ```json block, or the first balanced [...] / {...} that parses;
    raw line breaks inside strings are escaped first (a common reason a long answer does not parse) */
@@ -5512,7 +5581,7 @@ function aiJson(text) {
 }
 /* the call to Claude (outside the request queue); web search when the task needs it */
 async function aiCall(env, p) {
-  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: p.maxTokens || 16000, system: p.system, messages: [{ role: 'user', content: p.user }] };
+  const body = { model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: p.maxTokens || 16000, system: p.system, messages: [{ role: 'user', content: p.images ? p.images.concat([{ type: 'text', text: p.user }]) : p.user }] };
   if (p.search) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6, user_location: { type: 'approximate', city: 'Reading', region: 'England', country: 'GB', timezone: 'Europe/London' } }];
   let text = '', stop = '';
   const trace = { queries: [], urls: [], inTok: 0, outTok: 0, searches: 0 }; p.trace = trace;
@@ -5535,7 +5604,7 @@ async function aiCall(env, p) {
     });
     if (j.usage) { trace.inTok += j.usage.input_tokens || 0; trace.outTok += j.usage.output_tokens || 0; trace.searches += (j.usage.server_tool_use && j.usage.server_tool_use.web_search_requests) || 0; }
     if (stop !== 'pause_turn') break;
-    body.messages = [{ role: 'user', content: p.user }, { role: 'assistant', content: j.content }];
+    body.messages = [body.messages[0], { role: 'assistant', content: j.content }];
   }
   if (p.format === 'chat') return text.trim() ? { ok: true, out: { text: text.trim() } } : { ok: false, message: 'Pusta odpowiedź. Spróbuj jeszcze raz.' };
   if (p.format === 'text') {   // long reports come as plain text: "TITLE: ..." then the report
@@ -5564,6 +5633,7 @@ function aiStore(p, res) {
       (t.queries.length ? '\n\nCzego szukał w internecie (' + t.queries.length + '):\n' + t.queries.map(q => '🔎 ' + q).join('\n') : (p.search ? '\n\nNie użył wyszukiwarki.' : '')) +
       (t.urls.length ? '\n\nPrzejrzane strony (' + t.urls.length + '):\n' + t.urls.slice(0, 40).join('\n') : '') +
       '\n\nZużycie: ' + Math.round((t.inTok + t.outTok) / 100) / 10 + ' tys. tokenów' + (t.searches ? ', wyszukiwań: ' + t.searches : '') + '.';
+    try { const uk = 'ai_u_' + Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'), u = JSON.parse(props().getProperty(uk) || '{"t":0,"tok":0,"s":0}'); u.t++; u.tok += t.inTok + t.outTok; u.s += t.searches; props().setProperty(uk, JSON.stringify(u)); } catch (e) {}
     const sh = aiSheet(), now = new Date();
     sh.appendRow([Utilities.getUuid().replace(/-/g, '').slice(0, 12), p.agent, 'report', 'ok', safeCell(String(p.label || p.meta.tag || 'zadanie').slice(0, 200)), JSON.stringify({ body: body.slice(0, 15000), ok: !!res.ok }), now, now, p.by]);
     const rows = sh.getDataRange().getValues(), reps = [];   // keep the last 40 reports
