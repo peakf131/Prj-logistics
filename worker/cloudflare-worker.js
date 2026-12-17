@@ -4614,7 +4614,7 @@ async function aiChatRequest(env, ctx, origin, d) {
 function outDailyGet() { try { return JSON.parse(props().getProperty('out_daily') || 'null'); } catch (e) { return null; } }
 function outDailyToday() { return Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'); }
 function outDailyEligible(all, skip) {
-  return all.filter(o => o.status === 'todo' && !o.emailedAt && o.ltd && validEmail(o.email) && skip.indexOf(o.id) < 0)
+  return all.filter(o => o.status === 'todo' && !o.emailedAt && o.ltd && validEmail(o.email) && skip.indexOf(o.id) < 0 && !/\[CH [^\]]*(dissolved|liquidation|not found|nie znaleziono)/i.test(o.note))
     .sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)));
 }
 function outDailyMake() {
@@ -5344,11 +5344,12 @@ function aiPrepare(d) {
     else if (mode === 'new') leads(sector, town, 'nowe firmy, ' + town, 'Find up to ' + n + ' businesses ("' + sector + '" or any that ship goods) that OPENED or moved into ' + town + ' and nearby (Berkshire) in roughly the 6 months before ' + today + ': new warehouses, units, showrooms, shops, workshops. In "why" (Polish) say when and what opened.');
     else if (mode === 'backload') { const e = need(dest, 'Wpisz, dokąd jedziesz.'); if (e) return e; leads('return load: ' + dest, dest, 'ładunki powrotne z ' + dest, 'Find up to ' + n + ' REAL businesses in or near ' + dest + ' that regularly send goods, parts or materials towards Berkshire, the Thames Valley or West London, or could use a same-day van returning towards Reading. In "why" (Polish) say what they might send our way.'); }
     else if (mode === 'brokers') leads('courier broker / subcontracting', town, 'brokerzy', 'Find up to ' + n + ' courier brokers, logistics companies and larger courier firms (near ' + town + ', along the M4 corridor, or UK-wide) that use self-employed owner drivers or subcontract same-day van work. In "why" (Polish) say how they work with subcontractors and how to join.');
-    else if (mode === 'companies') {
+    else if (mode === 'companies') {   // the office's own leads first, then companies from the Outreach list not checked yet (to contact first)
       const L = items.filter(i => i.kind === 'lead' && !i.data.ch).slice(0, 10);
-      if (!L.length) return { ok: false, message: 'Brak firm do sprawdzenia: wszystkie są już sprawdzone albo lista jest pusta.' };
-      search = true; out = 'ch'; label = 'Companies House: ' + L.length + ' firm'; meta.ids = L.map(i => i.id);
-      user = 'Check these UK companies on Companies House (find-and-update.company-information.service.gov.uk): ' + L.map(i => i.title).join('; ') + '. For each: status (active, dissolved, in liquidation or not found), whether it is a limited company, company number, incorporation date, and one current director\'s name only if Companies House shows it. Do not guess.\nReply with ONLY a JSON array: [{"name":"as given","status":"","ltd":true,"number":"","since":"","director":""}]';
+      let O = []; try { O = allOutreach().filter(o => !/\[CH /.test(o.note) && o.status !== 'stop' && o.status !== 'no').sort((a, b) => (a.status === 'todo' ? 0 : 1) - (b.status === 'todo' ? 0 : 1) || String(a.addedAt).localeCompare(String(b.addedAt))).slice(0, 10 - L.length); } catch (e) {}
+      if (!L.length && !O.length) return { ok: false, message: 'Brak firm do sprawdzenia: wszystkie są już sprawdzone.' };
+      search = true; out = 'ch'; label = 'Companies House: ' + (L.length + O.length) + ' firm'; meta.ids = L.map(i => i.id); meta.oids = O.map(o => o.id);
+      user = 'Check these UK companies on Companies House (find-and-update.company-information.service.gov.uk): ' + L.map(i => i.title).concat(O.map(o => o.name + (o.area ? ' (' + o.area + ')' : ''))).join('; ') + '. For each: status (active, dissolved, in liquidation or not found), whether it is a limited company, company number, incorporation date, and one current director\'s name only if Companies House shows it. Do not guess.\nReply with ONLY a JSON array: [{"name":"as given, without the town","status":"","ltd":true,"number":"","since":"","director":""}]';
     }
     else if (mode === 'profile') { const e = need(comp, 'Wpisz nazwę firmy.'); if (e) return e; research('Profil firmy', comp, 'Research the company "' + comp + '" (we are near Reading, Berkshire). Find: what they do, where they are, what they probably send or receive and how often, who decides about deliveries (job titles; a person\'s name only if publicly listed on their own website or company page), best public contact (generic email, phone), and one idea for how we could help them. Do not guess facts.' + AI_RESJSON, 1); }
     else if (mode === 'tenders') research('Przetarg', 'przetargi', 'Search Contracts Finder (contractsfinder.service.gov.uk) and Find a Tender for opportunities OPEN as of ' + today + ' for courier, same-day delivery, van transport or logistics services that a small van courier near ' + town + ', Berkshire could bid for (councils, NHS, schools, universities, labs). Only real, currently open notices you found. In "body" (Polish): buyer, what they need, value if given, deadline, and whether it suits a one-van business; "url": the notice.' + AI_RESJSON, 1);
@@ -5504,17 +5505,24 @@ function aiStore(p, res) {
     });
     aiLog(p.agent, 'Znalazł ' + n + ' firm: ' + p.label, p.by);
   } else if (p.out === 'ch') {
-    const rows = sh.getDataRange().getValues();
+    const rows = sh.getDataRange().getValues(), osh = outreachSheet(), orows = osh.getDataRange().getValues(), done = {};
+    const chText = o => [o.status, o.number ? 'nr ' + o.number : '', o.since ? 'od ' + o.since : '', o.director ? 'dyrektor: ' + o.director : ''].filter(Boolean).map(x => cleanText(x, 60)).join(' · ') || 'nie znaleziono';
     list.forEach(o => {
-      if (!o.name) return;
-      for (let i = 1; i < rows.length; i++) {
-        const it = aiRow(rows[i]); if (it.kind !== 'lead' || (p.meta.ids || []).indexOf(it.id) < 0 || aiNorm(it.title) !== aiNorm(o.name)) continue;
-        it.data.ch = [o.status, o.number ? 'nr ' + o.number : '', o.since ? 'od ' + o.since : '', o.director ? 'dyrektor: ' + o.director : ''].filter(Boolean).map(x => cleanText(x, 60)).join(' · ') || 'nie znaleziono';
-        if (typeof o.ltd === 'boolean') it.data.ltd = o.ltd;
-        sh.getRange(i + 1, 6).setValue(JSON.stringify(it.data)); sh.getRange(i + 1, 8).setValue(now); n++; break;
+      if (!o.name) return; const key = aiNorm(String(o.name).replace(/\s*\([^)]*\)\s*$/, ''));
+      for (let i = 1; i < rows.length; i++) {   // the office's leads
+        const it = aiRow(rows[i]); if (it.kind !== 'lead' || (p.meta.ids || []).indexOf(it.id) < 0 || aiNorm(it.title) !== key || done[it.id]) continue;
+        it.data.ch = chText(o); if (typeof o.ltd === 'boolean') it.data.ltd = o.ltd;
+        sh.getRange(i + 1, 6).setValue(JSON.stringify(it.data)); sh.getRange(i + 1, 8).setValue(now); n++; done[it.id] = 1; break;
+      }
+      for (let i = 1; i < orows.length; i++) {   // the Outreach list: the result goes into the note as [CH date: ...], and Ltd is set from it
+        const id = String(orows[i][0]); if ((p.meta.oids || []).indexOf(id) < 0 || aiNorm(orows[i][1]) !== key || done[id]) continue;
+        const tag = '[CH ' + Utilities.formatDate(now, 'Europe/London', 'dd.MM') + ': ' + chText(o) + ']', note = String(orows[i][11] || '').replace(/\s*\[CH [^\]]*\]/g, '').trim();
+        osh.getRange(i + 1, 12).setValue(safeCell((tag + (note ? ' ' + note : '')).slice(0, 500)));
+        if (typeof o.ltd === 'boolean') osh.getRange(i + 1, 7).setValue(o.ltd ? 'yes' : '');
+        osh.getRange(i + 1, 14).setValue(now); n++; done[id] = 1; break;
       }
     });
-    aiLog('logan', 'Companies House: sprawdzono ' + n, p.by);
+    aiLog('logan', 'Companies House: sprawdzono ' + n + ((p.meta.oids || []).length ? ' (w tym z listy Outreach)' : ''), p.by);
   } else if (p.out === 'emails') {
     let review = ''; try { review = props().getProperty('google_review_url') || ''; } catch (e) {}
     list.forEach(o => { if (!o.body && !o.note) return;
